@@ -1,0 +1,11 @@
+html,
+body {
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  background: #f7f2e7;
+  color: #3b3a36;
+  -webkit-font-smoothing: antialiased;
+}
