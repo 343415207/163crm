@@ -1,0 +1,438 @@
+# 163CRM MVP 技术设计
+
+## 1. 需求基础信息
+
+- 需求编号：163CRM-MVP
+- 涉及代码工程：163crm 单体 Web 应用
+- 需求文档地址：[prd.md](prd.md)
+- 涉及领域模块：认证与用户、客户、线索与跟进、商品与图片、工作台
+- 技术设计基线：2026-12-12
+
+## 2. 项目背景和目标
+
+面向梦幻西游账号商，建立轻量业务台账。设计优先保证快速录入、可检索、跟进不遗漏、图片资料易查看，并允许后续扩展商品类型。
+
+首版采用单体应用和同源 API，降低本地部署和维护成本。拟定实现栈为 Next.js + TypeScript、Prisma ORM、PostgreSQL、Docker Compose。商品图片存放在本地持久化卷，数据库仅保存元数据和相对存储路径。
+
+## 3. 总的业务流程
+
+```mermaid
+flowchart TD
+  A[客户咨询] --> B{购买或售卖}
+  B -->|售卖| C[建立售卖线索]
+  C --> D[录入商品基础信息和图片]
+  D --> E[跟进并更新状态]
+  E --> F[商品出售中或线索结束]
+  B -->|购买| G[建立购买线索并填写意向文本]
+  G --> H[关联推荐商品]
+  H --> I[记录反馈和跟进]
+  I --> J[成交或关闭线索]
+  K[工作台] --> L[查看到期跟进]
+  L --> E
+  L --> I
+```
+
+## 4. 领域模型设计
+
+### 4.1 领域模型设计
+
+- `User`：系统使用人员，角色为 `ADMIN` 或 `OPERATOR`，状态为启用/停用。
+- `Customer`：外部买家或卖家联系人，不固定业务身份。
+- `Lead`：一次购买或售卖业务机会；购买意向只存普通文本。
+- `LeadFollowUp`：不可覆盖式追加的沟通记录，属于一条线索。
+- `Product`：通用商品实体，MVP 的 `type` 固定支持 `GAME_ACCOUNT`。
+- `ProductImage`：商品图片元数据，文件存储于本地 volume。
+- `LeadProduct`：购买线索与推荐商品的关联，保存推荐状态和反馈。
+
+关系：Customer 1:N Lead；Lead 1:N LeadFollowUp；售卖 Lead 0..1:1 Product（通过 `sourceLeadId`）；购买 Lead N:M Product（通过 LeadProduct）；Product 1:N ProductImage。Lead、Product、FollowUp 均记录用户审计字段。
+
+### 4.2 数据库表设计
+
+数据库使用 PostgreSQL。主键使用 UUID，时间统一存储为 `timestamptz`，服务端和 API 统一使用 UTC，前端按浏览器时区展示。
+
+#### `users`
+
+| 字段 | 类型 | 约束/说明 |
+|---|---|---|
+| id | uuid | PK |
+| username | varchar(64) | NOT NULL, UNIQUE |
+| password_hash | varchar(255) | NOT NULL，Argon2id 哈希 |
+| display_name | varchar(100) | NOT NULL |
+| role | varchar(20) | ADMIN / OPERATOR |
+| status | varchar(20) | ACTIVE / DISABLED |
+| created_at, updated_at | timestamptz | NOT NULL |
+
+#### `customers`
+
+| 字段 | 类型 | 约束/说明 |
+|---|---|---|
+| id | uuid | PK |
+| name | varchar(120) | NOT NULL |
+| phone | varchar(40) | 可空 |
+| wechat | varchar(120) | 可空 |
+| source | varchar(80) | 可空 |
+| tags | text[] | 默认空数组 |
+| remark | text | 可空 |
+| created_by, updated_by | uuid | FK users |
+| created_at, updated_at | timestamptz | NOT NULL |
+
+索引：`name`、`phone`、`wechat`。
+
+#### `leads`
+
+| 字段 | 类型 | 约束/说明 |
+|---|---|---|
+| id | uuid | PK |
+| customer_id | uuid | FK customers, NOT NULL |
+| type | varchar(20) | PURCHASE / SALE |
+| title | varchar(200) | NOT NULL |
+| purchase_intention | text | 购买线索自由文本，售卖可空 |
+| status | varchar(30) | 按类型校验状态枚举 |
+| owner_id | uuid | FK users, 可空 |
+| next_follow_up_at | timestamptz | 可空，冗余保存最近一次计划时间 |
+| remark | text | 可空 |
+| created_by, updated_by | uuid | FK users |
+| created_at, updated_at | timestamptz | NOT NULL |
+
+索引：`(type, status, owner_id)`、`next_follow_up_at`、`customer_id`、`updated_at`。
+
+#### `lead_follow_ups`
+
+| 字段 | 类型 | 约束/说明 |
+|---|---|---|
+| id | uuid | PK |
+| lead_id | uuid | FK leads, NOT NULL |
+| contact_type | varchar(20) | WECHAT / PHONE / PLATFORM / OFFLINE / OTHER |
+| content | text | NOT NULL |
+| customer_feedback | text | 可空 |
+| next_follow_up_at | timestamptz | 可空 |
+| created_by | uuid | FK users, NOT NULL |
+| created_at | timestamptz | NOT NULL |
+
+索引：`(lead_id, created_at DESC)`。
+
+#### `products`
+
+| 字段 | 类型 | 约束/说明 |
+|---|---|---|
+| id | uuid | PK |
+| type | varchar(30) | GAME_ACCOUNT |
+| name | varchar(200) | NOT NULL |
+| game | varchar(80) | MVP 默认梦幻西游 |
+| server | varchar(120) | 可空 |
+| school | varchar(80) | 可空 |
+| level | integer | 可空，限制为正整数 |
+| character_name | varchar(120) | 可空 |
+| account_no | varchar(120) | 可空 |
+| status | varchar(30) | PENDING / FOR_SALE / RESERVED / SOLD / OFF_SHELF |
+| seller_customer_id | uuid | FK customers, 可空 |
+| source_lead_id | uuid | FK leads, UNIQUE, 可空 |
+| selling_price | numeric(12,2) | 可空，非负 |
+| deal_price | numeric(12,2) | 可空，非负 |
+| remark | text | 可空 |
+| created_by, updated_by | uuid | FK users |
+| created_at, updated_at | timestamptz | NOT NULL |
+
+索引：`(type, status)`、`server`、`school`、`level`、`character_name`、`account_no`。字段面向未来商品扩展，MVP 暂不建类型扩展表。
+
+#### `product_images`
+
+| 字段 | 类型 | 约束/说明 |
+|---|---|---|
+| id | uuid | PK |
+| product_id | uuid | FK products, ON DELETE CASCADE |
+| storage_key | varchar(500) | NOT NULL，volume 内相对路径 |
+| original_name | varchar(255) | 原始文件名 |
+| mime_type | varchar(100) | 仅允许 JPEG/PNG/WebP |
+| size_bytes | bigint | 正数且不超过上传限制 |
+| sort_order | integer | NOT NULL |
+| is_cover | boolean | NOT NULL DEFAULT false |
+| created_at | timestamptz | NOT NULL |
+
+索引：`(product_id, sort_order)`。同商品封面唯一由事务内更新保证。
+
+#### `lead_products`
+
+| 字段 | 类型 | 约束/说明 |
+|---|---|---|
+| id | uuid | PK |
+| lead_id | uuid | FK leads, NOT NULL |
+| product_id | uuid | FK products, NOT NULL |
+| status | varchar(30) | RECOMMENDED / INTERESTED / NOT_INTERESTED / NEGOTIATING / DEALT |
+| feedback | text | 可空 |
+| created_by | uuid | FK users |
+| created_at, updated_at | timestamptz | NOT NULL |
+
+唯一约束：`(lead_id, product_id)`。索引：`(lead_id, status)`、`product_id`。
+
+删除策略：业务对象使用软删除字段 `deleted_at`，防止误删造成业务历史断链；商品图片文件在删除图片时先删文件后删元数据，删除失败时保留记录并允许重试。用户通过停用保留审计关联。
+
+### 4.3 状态机设计
+
+购买线索：NEW → DISCUSSING → RECOMMENDING → NEGOTIATING → WON；未成交可转 PAUSED 或 LOST。售卖线索：NEW → COLLECTING_INFO → DISCUSSING → ACQUIRED；可转 PAUSED 或 LOST。关闭状态可重新打开为对应业务阶段。
+
+商品：PENDING → FOR_SALE → RESERVED → SOLD；FOR_SALE 或 RESERVED 可转 OFF_SHELF；OFF_SHELF 可重新上架。成交后关联购买线索商品状态为 DEALT。状态变更通过服务层集中校验并写 `updated_at`。
+
+## 5. 系统交互设计
+
+架构采用 Next.js App Router 单体服务。页面通过同源 REST API 调用服务端模块。Prisma 负责 PostgreSQL 访问。上传 API 将文件写入 `/data/uploads` volume，数据库保存元数据。认证使用服务端会话 Cookie（HttpOnly、Secure on HTTPS、SameSite=Lax），密码使用 Argon2id。
+
+### 功能点 1：认证和系统用户
+
+- 涉及领域模块：认证与用户
+- 原有接口改造概述：无
+- 新增接口概述：登录、登出、当前用户、用户列表/创建/修改/停用
+- 核心实现逻辑：登录校验哈希密码并创建服务端会话；所有写操作校验 ACTIVE 用户。ADMIN 管理用户；OPERATOR 访问用户列表仅可读取自身简要资料，不能创建、修改和停用用户。业务数据对两个角色开放。
+
+### 功能点 2：客户
+
+- 涉及领域模块：客户
+- 原有接口改造概述：无
+- 新增接口概述：客户分页查询、详情、创建、更新、软删除
+- 核心实现逻辑：列表支持姓名、手机号、微信号关键词；详情展示关联线索摘要。统一校验手机号等输入长度。
+
+### 功能点 3：线索与跟进
+
+- 涉及领域模块：线索与跟进
+- 原有接口改造概述：无
+- 新增接口概述：线索分页查询、详情、创建、更新、状态变更、追加跟进记录
+- 核心实现逻辑：创建购买线索要求可选的购买意向文本；售卖线索忽略该字段。新增跟进与更新线索 `next_follow_up_at` 在同一事务提交。列表支持类型、状态、负责人、到期状态和客户关键词过滤。
+
+### 功能点 4：商品与图片
+
+- 涉及领域模块：商品与图片
+- 原有接口改造概述：无
+- 新增接口概述：商品查询、详情、创建、更新、状态变更、图片上传/排序/设封面/删除
+- 核心实现逻辑：商品基础信息和图片元数据分开保存。上传先校验 MIME、扩展名、文件大小和魔数，再写随机 UUID 文件名，最后写入元数据；元数据失败时清理文件。单商品和图片删除处理保证数据库与文件最终一致。
+
+### 功能点 5：线索商品关联
+
+- 涉及领域模块：线索、商品
+- 原有接口改造概述：无
+- 新增接口概述：售卖线索设置来源商品；购买线索添加/移除推荐商品、更新推荐状态和反馈
+- 核心实现逻辑：售卖来源采用 Product.sourceLeadId 唯一关联；购买推荐通过 LeadProduct，校验线索类型、商品未删除并防止重复关联。
+
+### 功能点 6：工作台
+
+- 涉及领域模块：工作台、线索、商品
+- 原有接口改造概述：无
+- 新增接口概述：工作台汇总接口
+- 核心实现逻辑：返回当前时区今日及逾期待跟进线索、近期更新线索、按状态统计的商品数量。暂不实现复杂图表和财务指标。
+
+## 6. 本次需求对外接口汇总
+
+统一前缀 `/api/v1`。列表分页使用 `page`（从 1 开始）与 `pageSize`（默认 20，最大 100）；成功返回 `{ "code": 0, "message": "success", "data": ... }`；错误包含稳定业务错误码，不返回堆栈。
+
+### 1.1 登录
+
+**接口路径**：`POST /api/v1/auth/login`  
+**接口说明**：使用用户名和密码建立会话。
+
+**请求参数**：
+| 参数名 | 类型 | 必填 | 说明 |
+|---|---|---|---|
+| username | string | 是 | 登录名 |
+| password | string | 是 | 明文仅经 HTTPS/本机回环访问传输，不持久化 |
+
+**返回值**：
+```json
+{"code":0,"message":"success","data":{"user":{"id":"uuid","username":"operator","displayName":"运营","role":"OPERATOR"}}}
+```
+
+**返回值说明**：
+| 字段 | 类型 | 说明 |
+|---|---|---|
+| data.user | object | 当前登录用户摘要；会话通过 HttpOnly Cookie 设置 |
+
+### 1.2 客户列表
+
+**接口路径**：`GET /api/v1/customers`  
+**接口说明**：分页搜索客户。
+
+**请求参数**：
+| 参数名 | 类型 | 必填 | 说明 |
+|---|---|---|---|
+| q | string | 否 | 姓名、手机号、微信号关键词 |
+| page | integer | 否 | 页码 |
+| pageSize | integer | 否 | 每页数量，最大 100 |
+
+**返回值**：
+```json
+{"code":0,"message":"success","data":{"items":[{"id":"uuid","name":"客户A","phone":null,"wechat":"wxid","leadCount":2}],"page":1,"pageSize":20,"total":1}}
+```
+
+**返回值说明**：
+| 字段 | 类型 | 说明 |
+|---|---|---|
+| data.items | array | 客户摘要 |
+| data.total | integer | 总数 |
+
+### 1.3 创建线索
+
+**接口路径**：`POST /api/v1/leads`  
+**接口说明**：为客户建立购买或售卖线索。
+
+**请求参数**：
+| 参数名 | 类型 | 必填 | 说明 |
+|---|---|---|---|
+| customerId | uuid | 是 | 客户 ID |
+| type | string | 是 | PURCHASE 或 SALE |
+| title | string | 是 | 线索标题 |
+| purchaseIntention | string | 否 | 购买需求自由文本 |
+| status | string | 是 | 对应类型允许的初始状态 |
+| ownerId | uuid | 否 | 负责人 |
+
+**返回值**：
+```json
+{"code":0,"message":"success","data":{"id":"uuid","customerId":"uuid","type":"PURCHASE","title":"购买175级化生寺","status":"NEW"}}
+```
+
+**返回值说明**：
+| 字段 | 类型 | 说明 |
+|---|---|---|
+| data | object | 新建线索摘要 |
+
+### 1.4 追加跟进
+
+**接口路径**：`POST /api/v1/leads/{leadId}/follow-ups`  
+**接口说明**：在线索下追加一次沟通，并更新下次跟进时间。
+
+**请求参数**：
+| 参数名 | 类型 | 必填 | 说明 |
+|---|---|---|---|
+| contactType | string | 是 | WECHAT/PHONE/PLATFORM/OFFLINE/OTHER |
+| content | string | 是 | 沟通内容 |
+| customerFeedback | string | 否 | 客户反馈 |
+| nextFollowUpAt | datetime | 否 | 下次跟进时间，可清空 |
+
+**返回值**：
+```json
+{"code":0,"message":"success","data":{"id":"uuid","leadId":"uuid","createdAt":"2026-12-12T08:00:00Z"}}
+```
+
+**返回值说明**：
+| 字段 | 类型 | 说明 |
+|---|---|---|
+| data | object | 跟进记录摘要 |
+
+### 1.5 商品列表
+
+**接口路径**：`GET /api/v1/products`  
+**接口说明**：筛选和分页查询商品。
+
+**请求参数**：
+| 参数名 | 类型 | 必填 | 说明 |
+|---|---|---|---|
+| q | string | 否 | 商品名、角色名、账号编号 |
+| server | string | 否 | 服务器 |
+| school | string | 否 | 门派 |
+| status | string | 否 | 商品状态 |
+| page, pageSize | integer | 否 | 分页参数 |
+
+**返回值**：
+```json
+{"code":0,"message":"success","data":{"items":[{"id":"uuid","name":"175级化生寺","type":"GAME_ACCOUNT","server":"紫禁城","school":"化生寺","level":175,"coverImageUrl":"/api/v1/product-images/uuid"}],"page":1,"pageSize":20,"total":1}}
+```
+
+**返回值说明**：
+| 字段 | 类型 | 说明 |
+|---|---|---|
+| data.items | array | 商品摘要及封面 |
+
+### 1.6 上传商品图片
+
+**接口路径**：`POST /api/v1/products/{productId}/images`  
+**接口说明**：上传一张商品图片，使用 `multipart/form-data`。
+
+**请求参数**：
+| 参数名 | 类型 | 必填 | 说明 |
+|---|---|---|---|
+| file | binary | 是 | JPEG、PNG 或 WebP，单文件最大 10 MiB |
+
+**返回值**：
+```json
+{"code":0,"message":"success","data":{"id":"uuid","productId":"uuid","url":"/api/v1/product-images/uuid","sortOrder":0,"isCover":true}}
+```
+
+**返回值说明**：
+| 字段 | 类型 | 说明 |
+|---|---|---|
+| data | object | 图片元数据和读取 URL |
+
+### 1.7 工作台汇总
+
+**接口路径**：`GET /api/v1/dashboard`  
+**接口说明**：获取待跟进、近期线索和商品状态统计。
+
+**请求参数**：
+| 参数名 | 类型 | 必填 | 说明 |
+|---|---|---|---|
+| date | date | 否 | 查询日期，默认用户本地今天 |
+
+**返回值**：
+```json
+{"code":0,"message":"success","data":{"followUps":{"overdue":0,"today":0},"recentLeads":[],"productCounts":{"FOR_SALE":0,"RESERVED":0,"SOLD":0}}}
+```
+
+**返回值说明**：
+| 字段 | 类型 | 说明 |
+|---|---|---|
+| data.followUps | object | 到期和逾期跟进数量 |
+| data.recentLeads | array | 最近更新线索摘要 |
+| data.productCounts | object | 商品状态计数 |
+
+其余客户、线索、商品、用户、图片操作采用对应资源的 REST CRUD、状态子资源和排序/封面子资源，字段校验和返回 envelope 遵循以上约定。
+
+## 7. 依赖外部接口汇总
+
+无外部业务系统依赖。容器运行时依赖 PostgreSQL 服务；上传文件使用本地 Docker volume。
+
+## 8. 对外消息设计
+
+无异步消息。本地 MVP 由请求内事务完成业务更新。
+
+## 9. ETCD 配置设计
+
+不使用 ETCD。配置由环境变量和 `.env` 提供。
+
+| 配置项 | 默认值 | 说明 |
+|---|---|---|
+| DATABASE_URL | Compose 内部 PostgreSQL URL | 数据库连接 |
+| SESSION_SECRET | 部署时生成 | 会话签名密钥，禁止提交 |
+| UPLOAD_DIR | /data/uploads | 图片持久化目录 |
+| MAX_UPLOAD_BYTES | 10485760 | 单图最大 10 MiB |
+| INITIAL_ADMIN_USERNAME | admin | 首次启动管理员用户名 |
+| INITIAL_ADMIN_PASSWORD | 无默认值 | 首次启动必须显式设置，初始化后不再重置 |
+
+## 10. 期初方案
+
+无历史业务数据迁移。首次启动数据库迁移并创建管理员。初始密码经 Argon2id 哈希写入，初始化完成后不保留明文。数据库使用命名 volume，图片使用独立命名 volume。应用重启和容器重建不清理数据。
+
+## 11. 数据监控
+
+本地单机版提供健康检查端点、结构化应用日志和 Docker 容器状态，不集成外部告警平台。监控数据库连接、磁盘可用空间、上传失败率和 5xx 请求。
+
+| 监控项 | 指标 | 处理阈值 |
+|---|---|---|
+| 应用健康 | `/api/health` | 连续 3 次失败判定不可用 |
+| 数据库 | readiness 查询 | 连接失败时健康检查失败 |
+| 图片存储 | volume 剩余空间 | 低于 1 GiB 在日志中告警 |
+| API 错误 | 5xx 计数 | 记录请求 ID 和错误详情 |
+
+## 12. 灰度方案
+
+仅本地 Docker 部署，不做线上流量灰度。升级前备份 PostgreSQL 和 uploads volume。应用镜像通过固定 tag 更新；数据库迁移采用向前兼容的增量迁移。回滚应用镜像时保留数据卷；不可逆 schema 变更需先提供备份恢复步骤。
+
+## 13. 任务拆分
+
+开发任务按依赖顺序整理于[任务清单](task-list.md)，覆盖项目骨架、数据模型、认证权限、客户、线索跟进、商品图片、工作台、容器部署和验收。
+
+## 14. 设计确认状态
+
+【待确认】
+
+## 15. 变更记录
+
+| 版本 | 变更日期 | 修改人 | 变更内容 |
+|---|---|---|---|
+| V1.0 | 2026-12-12 | Codex | 根据已确认 MVP 范围形成初始技术设计 |
