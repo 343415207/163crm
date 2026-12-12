@@ -12,7 +12,7 @@
 
 面向梦幻西游账号商，建立轻量业务台账。设计优先保证快速录入、可检索、跟进不遗漏、图片资料易查看，并允许后续扩展商品类型。
 
-首版采用单体应用和同源 API，降低本地部署和维护成本。拟定实现栈为 Next.js + TypeScript、Prisma ORM、PostgreSQL、Docker Compose。商品图片存放在本地持久化卷，数据库仅保存元数据和相对存储路径。
+首版采用单体应用和同源 API，降低本地部署和维护成本。拟定实现栈为 Next.js + TypeScript、Prisma ORM、MySQL 8、Docker Compose。商品图片使用腾讯云 COS 对象存储（预签名直传方案与 car 项目一致，Node 侧 SDK 用法参考 erp 项目）：服务端签发预签名 URL，前端直传 COS，数据库仅保存对象元数据。
 
 ## 3. 总的业务流程
 
@@ -48,7 +48,7 @@ flowchart TD
 
 ### 4.2 数据库表设计
 
-数据库使用 PostgreSQL。主键使用 UUID，时间统一存储为 `timestamptz`，服务端和 API 统一使用 UTC，前端按浏览器时区展示。
+数据库使用 MySQL 8，InnoDB 引擎、utf8mb4 字符集。主键使用 UUID（`char(36)`，Prisma 应用侧生成），时间统一存储为 `datetime(3)`（统一写入 UTC），服务端和 API 统一使用 UTC，前端按浏览器时区展示。无原生数组的字段（如客户标签）使用 JSON 列保存。
 
 #### `users`
 
@@ -60,7 +60,7 @@ flowchart TD
 | display_name | varchar(100) | NOT NULL |
 | role | varchar(20) | ADMIN / OPERATOR |
 | status | varchar(20) | ACTIVE / DISABLED |
-| created_at, updated_at | timestamptz | NOT NULL |
+| created_at, updated_at | datetime(3) | NOT NULL |
 
 #### `customers`
 
@@ -71,10 +71,10 @@ flowchart TD
 | phone | varchar(40) | 可空 |
 | wechat | varchar(120) | 可空 |
 | source | varchar(80) | 可空 |
-| tags | text[] | 默认空数组 |
+| tags | json | 字符串数组，默认空数组 |
 | remark | text | 可空 |
 | created_by, updated_by | uuid | FK users |
-| created_at, updated_at | timestamptz | NOT NULL |
+| created_at, updated_at | datetime(3) | NOT NULL |
 
 索引：`name`、`phone`、`wechat`。
 
@@ -89,10 +89,10 @@ flowchart TD
 | purchase_intention | text | 购买线索自由文本，售卖可空 |
 | status | varchar(30) | 按类型校验状态枚举 |
 | owner_id | uuid | FK users, 可空 |
-| next_follow_up_at | timestamptz | 可空，冗余保存最近一次计划时间 |
+| next_follow_up_at | datetime(3) | 可空，冗余保存最近一次计划时间 |
 | remark | text | 可空 |
 | created_by, updated_by | uuid | FK users |
-| created_at, updated_at | timestamptz | NOT NULL |
+| created_at, updated_at | datetime(3) | NOT NULL |
 
 索引：`(type, status, owner_id)`、`next_follow_up_at`、`customer_id`、`updated_at`。
 
@@ -105,9 +105,9 @@ flowchart TD
 | contact_type | varchar(20) | WECHAT / PHONE / PLATFORM / OFFLINE / OTHER |
 | content | text | NOT NULL |
 | customer_feedback | text | 可空 |
-| next_follow_up_at | timestamptz | 可空 |
+| next_follow_up_at | datetime(3) | 可空 |
 | created_by | uuid | FK users, NOT NULL |
-| created_at | timestamptz | NOT NULL |
+| created_at | datetime(3) | NOT NULL |
 
 索引：`(lead_id, created_at DESC)`。
 
@@ -127,11 +127,11 @@ flowchart TD
 | status | varchar(30) | PENDING / FOR_SALE / RESERVED / SOLD / OFF_SHELF |
 | seller_customer_id | uuid | FK customers, 可空 |
 | source_lead_id | uuid | FK leads, UNIQUE, 可空 |
-| selling_price | numeric(12,2) | 可空，非负 |
-| deal_price | numeric(12,2) | 可空，非负 |
+| selling_price | decimal(12,2) | 可空，非负 |
+| deal_price | decimal(12,2) | 可空，非负 |
 | remark | text | 可空 |
 | created_by, updated_by | uuid | FK users |
-| created_at, updated_at | timestamptz | NOT NULL |
+| created_at, updated_at | datetime(3) | NOT NULL |
 
 索引：`(type, status)`、`server`、`school`、`level`、`character_name`、`account_no`。字段面向未来商品扩展，MVP 暂不建类型扩展表。
 
@@ -141,13 +141,13 @@ flowchart TD
 |---|---|---|
 | id | uuid | PK |
 | product_id | uuid | FK products, ON DELETE CASCADE |
-| storage_key | varchar(500) | NOT NULL，volume 内相对路径 |
+| object_key | varchar(500) | NOT NULL，COS 对象键 |
 | original_name | varchar(255) | 原始文件名 |
 | mime_type | varchar(100) | 仅允许 JPEG/PNG/WebP |
 | size_bytes | bigint | 正数且不超过上传限制 |
 | sort_order | integer | NOT NULL |
 | is_cover | boolean | NOT NULL DEFAULT false |
-| created_at | timestamptz | NOT NULL |
+| created_at | datetime(3) | NOT NULL |
 
 索引：`(product_id, sort_order)`。同商品封面唯一由事务内更新保证。
 
@@ -161,11 +161,11 @@ flowchart TD
 | status | varchar(30) | RECOMMENDED / INTERESTED / NOT_INTERESTED / NEGOTIATING / DEALT |
 | feedback | text | 可空 |
 | created_by | uuid | FK users |
-| created_at, updated_at | timestamptz | NOT NULL |
+| created_at, updated_at | datetime(3) | NOT NULL |
 
 唯一约束：`(lead_id, product_id)`。索引：`(lead_id, status)`、`product_id`。
 
-删除策略：业务对象使用软删除字段 `deleted_at`，防止误删造成业务历史断链；商品图片文件在删除图片时先删文件后删元数据，删除失败时保留记录并允许重试。用户通过停用保留审计关联。
+删除策略：业务对象使用软删除字段 `deleted_at`，防止误删造成业务历史断链；商品图片删除时先删 COS 对象再删元数据，删除失败时保留记录并允许重试。用户通过停用保留审计关联。
 
 ### 4.3 状态机设计
 
@@ -175,7 +175,9 @@ flowchart TD
 
 ## 5. 系统交互设计
 
-架构采用 Next.js App Router 单体服务。页面通过同源 REST API 调用服务端模块。Prisma 负责 PostgreSQL 访问。上传 API 将文件写入 `/data/uploads` volume，数据库保存元数据。认证使用服务端会话 Cookie（HttpOnly、Secure on HTTPS、SameSite=Lax），密码使用 Argon2id。
+架构采用 Next.js App Router 单体服务。页面通过同源 REST API 调用服务端模块。Prisma 负责 MySQL 访问。商品图片存储于腾讯云 COS 私有桶：服务端签发预签名上传 URL，前端直传 COS 后提交对象键保存元数据；读取时由服务端按需生成带过期时间的预签名访问 URL（参考 car 项目的 COS 实现）。认证使用服务端会话 Cookie（HttpOnly、Secure on HTTPS、SameSite=Lax），密码使用 Argon2id。
+
+界面基于 Ant Design 5，整体主题为梦幻西游国风视觉：通过 ConfigProvider 主题 token 定制国风配色（朱红、鎏金、宣纸米色一类基调）、圆角与字体，登录页和工作台做重点视觉定制，可直接使用梦幻西游相关图片素材（内部小规模使用）；导航与业务名词采用「客户/线索/商品」等直述命名，不做游戏化命名。MVP 不做组件级深度换肤，避免维护成本失控。
 
 ### 功能点 1：认证和系统用户
 
@@ -202,8 +204,8 @@ flowchart TD
 
 - 涉及领域模块：商品与图片
 - 原有接口改造概述：无
-- 新增接口概述：商品查询、详情、创建、更新、状态变更、图片上传/排序/设封面/删除
-- 核心实现逻辑：商品基础信息和图片元数据分开保存。上传先校验 MIME、扩展名、文件大小和魔数，再写随机 UUID 文件名，最后写入元数据；元数据失败时清理文件。单商品和图片删除处理保证数据库与文件最终一致。
+- 新增接口概述：商品查询、详情、创建、更新、状态变更、图片上传预签名/保存元数据/排序/设封面/删除
+- 核心实现逻辑：商品基础信息和图片元数据分开保存。上传流程：服务端校验文件名扩展名（仅 JPEG/PNG/WebP）后签发预签名 PUT URL（绑定 Content-Type，有效期 30 分钟）；前端直传 COS 后提交对象键；服务端 HEAD 对象核对存在性、实际大小（不超过 `MAX_UPLOAD_BYTES`）和类型，通过后写入元数据。图片访问 URL 由服务端按需生成预签名 GET URL（默认 1 小时有效），签名过期后前端重新拉取。删除图片先删 COS 对象再删元数据，保证数据库与对象存储最终一致。
 
 ### 功能点 5：线索商品关联
 
@@ -331,35 +333,58 @@ flowchart TD
 
 **返回值**：
 ```json
-{"code":0,"message":"success","data":{"items":[{"id":"uuid","name":"175级化生寺","type":"GAME_ACCOUNT","server":"紫禁城","school":"化生寺","level":175,"coverImageUrl":"/api/v1/product-images/uuid"}],"page":1,"pageSize":20,"total":1}}
+{"code":0,"message":"success","data":{"items":[{"id":"uuid","name":"175级化生寺","type":"GAME_ACCOUNT","server":"紫禁城","school":"化生寺","level":175,"coverImageUrl":"https://mengu-1251481375.cos.ap-beijing.myqcloud.com/163crm/xxx.jpg?sign=..."}],"page":1,"pageSize":20,"total":1}}
 ```
 
 **返回值说明**：
 | 字段 | 类型 | 说明 |
 |---|---|---|
-| data.items | array | 商品摘要及封面 |
+| data.items | array | 商品摘要及封面（封面为预签名 URL，1 小时有效） |
 
-### 1.6 上传商品图片
+### 1.6 签发商品图片上传 URL
 
-**接口路径**：`POST /api/v1/products/{productId}/images`  
-**接口说明**：上传一张商品图片，使用 `multipart/form-data`。
+**接口路径**：`POST /api/v1/products/{productId}/images/upload-url`  
+**接口说明**：为一张商品图片签发腾讯云 COS 预签名上传 URL，前端使用返回的 `uploadUrl` 以 PUT 直传 COS，文件不经过应用服务器。
 
 **请求参数**：
 | 参数名 | 类型 | 必填 | 说明 |
 |---|---|---|---|
-| file | binary | 是 | JPEG、PNG 或 WebP，单文件最大 10 MiB |
+| fileName | string | 是 | 原始文件名，用于校验扩展名和生成对象键 |
+| contentType | string | 是 | image/jpeg、image/png 或 image/webp，须与直传请求的 Content-Type 一致 |
 
 **返回值**：
 ```json
-{"code":0,"message":"success","data":{"id":"uuid","productId":"uuid","url":"/api/v1/product-images/uuid","sortOrder":0,"isCover":true}}
+{"code":0,"message":"success","data":{"objectKey":"163crm/1760000000_123456.jpg","uploadUrl":"https://mengu-1251481375.cos.ap-beijing.myqcloud.com/163crm/xxx.jpg?sign=...","expireAt":"2026-12-12T08:30:00Z"}}
 ```
 
 **返回值说明**：
 | 字段 | 类型 | 说明 |
 |---|---|---|
-| data | object | 图片元数据和读取 URL |
+| data.objectKey | string | 服务端生成的对象键（前缀 + 时间戳 + 随机数 + 扩展名） |
+| data.uploadUrl | string | 预签名 PUT URL，有效期 30 分钟 |
 
-### 1.7 工作台汇总
+### 1.7 保存商品图片
+
+**接口路径**：`POST /api/v1/products/{productId}/images`  
+**接口说明**：直传成功后保存图片元数据并关联商品。
+
+**请求参数**：
+| 参数名 | 类型 | 必填 | 说明 |
+|---|---|---|---|
+| objectKey | string | 是 | 直传使用的对象键 |
+| sortOrder | integer | 否 | 默认追加到末尾 |
+
+**返回值**：
+```json
+{"code":0,"message":"success","data":{"id":"uuid","productId":"uuid","url":"https://mengu-1251481375.cos.ap-beijing.myqcloud.com/163crm/xxx.jpg?sign=...","sortOrder":0,"isCover":true}}
+```
+
+**返回值说明**：
+| 字段 | 类型 | 说明 |
+|---|---|---|
+| data | object | 图片元数据；首张图片自动设为封面；`url` 为预签名 GET URL，1 小时有效 |
+
+### 1.8 工作台汇总
 
 **接口路径**：`GET /api/v1/dashboard`  
 **接口说明**：获取待跟进、近期线索和商品状态统计。
@@ -385,7 +410,7 @@ flowchart TD
 
 ## 7. 依赖外部接口汇总
 
-无外部业务系统依赖。容器运行时依赖 PostgreSQL 服务；上传文件使用本地 Docker volume。
+依赖腾讯云 COS 对象存储（存储桶与 erp/car 项目共用 `mengu-1251481375`，对象键以 `COS_BASE_PATH` 前缀隔离）：预签名上传（PUT）、预签名访问（GET）、HEAD 对象核对、删除对象。凭证使用腾讯云子账号密钥，仅存于服务端环境变量，不下发前端。浏览器直传要求存储桶配置 CORS 规则（允许应用来源的 PUT/GET 与 Content-Type 头）；本地开发可通过 Vite 代理转发 COS 域名（参考 vue-car-amin 的 `VITE_PROXY` 方案）。容器运行时依赖 MySQL 服务。
 
 ## 8. 对外消息设计
 
@@ -397,31 +422,36 @@ flowchart TD
 
 | 配置项 | 默认值 | 说明 |
 |---|---|---|
-| DATABASE_URL | Compose 内部 PostgreSQL URL | 数据库连接 |
+| DATABASE_URL | Compose 内部 MySQL URL | 数据库连接（mysql://） |
 | SESSION_SECRET | 部署时生成 | 会话签名密钥，禁止提交 |
-| UPLOAD_DIR | /data/uploads | 图片持久化目录 |
+| COS_SECRET_ID | 无默认值 | 腾讯云子账号 SecretId，必须设置 |
+| COS_SECRET_KEY | 无默认值 | 腾讯云子账号 SecretKey，必须设置、禁止提交 |
+| COS_REGION | ap-beijing | 存储桶地域 |
+| COS_BUCKET_NAME | mengu-1251481375 | 存储桶名称，与 erp/car 项目共用 |
+| COS_BUCKET_URL | https://mengu-1251481375.cos.ap-beijing.myqcloud.com | 存储桶访问域名 |
+| COS_BASE_PATH | 163crm/ | 对象键统一前缀，共用桶内与其他项目隔离 |
 | MAX_UPLOAD_BYTES | 10485760 | 单图最大 10 MiB |
 | INITIAL_ADMIN_USERNAME | admin | 首次启动管理员用户名 |
 | INITIAL_ADMIN_PASSWORD | 无默认值 | 首次启动必须显式设置，初始化后不再重置 |
 
 ## 10. 期初方案
 
-无历史业务数据迁移。首次启动数据库迁移并创建管理员。初始密码经 Argon2id 哈希写入，初始化完成后不保留明文。数据库使用命名 volume，图片使用独立命名 volume。应用重启和容器重建不清理数据。
+无历史业务数据迁移。首次启动数据库迁移并创建管理员。初始密码经 Argon2id 哈希写入，初始化完成后不保留明文。数据库使用命名 volume，商品图片持久化由腾讯云 COS 保障，不再使用本地图片卷。启动时校验 COS 配置完整性，缺失时图片相关接口返回明确配置错误。应用重启和容器重建不清理数据。
 
 ## 11. 数据监控
 
-本地单机版提供健康检查端点、结构化应用日志和 Docker 容器状态，不集成外部告警平台。监控数据库连接、磁盘可用空间、上传失败率和 5xx 请求。
+本地单机版提供健康检查端点、结构化应用日志和 Docker 容器状态，不集成外部告警平台。监控数据库连接、COS 上传失败率和 5xx 请求。
 
 | 监控项 | 指标 | 处理阈值 |
 |---|---|---|
 | 应用健康 | `/api/health` | 连续 3 次失败判定不可用 |
 | 数据库 | readiness 查询 | 连接失败时健康检查失败 |
-| 图片存储 | volume 剩余空间 | 低于 1 GiB 在日志中告警 |
+| 图片存储 | COS 上传/删除失败率 | 失败时记录对象键和错误详情 |
 | API 错误 | 5xx 计数 | 记录请求 ID 和错误详情 |
 
 ## 12. 灰度方案
 
-仅本地 Docker 部署，不做线上流量灰度。升级前备份 PostgreSQL 和 uploads volume。应用镜像通过固定 tag 更新；数据库迁移采用向前兼容的增量迁移。回滚应用镜像时保留数据卷；不可逆 schema 变更需先提供备份恢复步骤。
+仅本地 Docker 部署，不做线上流量灰度。升级前备份 MySQL 数据卷；商品图片持久性由腾讯云 COS 保障，不做本地图片备份。应用镜像通过固定 tag 更新；数据库迁移采用向前兼容的增量迁移。回滚应用镜像时保留数据卷；不可逆 schema 变更需先提供备份恢复步骤。
 
 ## 13. 任务拆分
 
@@ -436,3 +466,5 @@ flowchart TD
 | 版本 | 变更日期 | 修改人 | 变更内容 |
 |---|---|---|---|
 | V1.0 | 2026-12-12 | Codex | 根据已确认 MVP 范围形成初始技术设计 |
+| V1.1 | 2026-12-12 | Claude | 数据库由 PostgreSQL 调整为 MySQL 8；商品图片存储由本地卷调整为腾讯云 COS 预签名直传（方案参考 car 项目） |
+| V1.2 | 2026-12-12 | Claude | 确认图片方案：预签名直传；存储桶与 erp/car 共用 mengu-1251481375，以 COS_BASE_PATH=163crm/ 前缀隔离，落实配置默认值 |
