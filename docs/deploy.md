@@ -4,6 +4,7 @@
 
 核心原则：
 - 应用与数据库端口**只绑 127.0.0.1**，不与他人端口冲突、不对公网暴露
+- **回环端口也要独占**：3000 是最容易被同机他人占用的端口，且存在「串台」风险——若别人的 Nginx 也反代 127.0.0.1:3000，先部署一方的域名会把对方的应用展示给自己的访客。务必用 `APP_PORT` 选一个专属冷门端口（如 16300）
 - 对外唯一入口是反向代理（Nginx + HTTPS）
 - 容器/卷名带 `163crm-` 前缀（compose 项目名），不干扰他人服务
 
@@ -53,9 +54,9 @@ COOKIE_SECURE=true
 COS_SECRET_ID=...
 COS_SECRET_KEY=...
 
-# 若 3000/13306 被同机其他人占用，换端口：
-# APP_PORT=3001
-# DB_HOST_PORT=127.0.0.1:13307
+# 独占回环端口（先查占用：lsof -i :16300 应无输出）
+APP_PORT=16300
+# DB_HOST_PORT=127.0.0.1:13307   # 或整段删掉 db 的 ports 映射更干净
 ```
 
 注意：改 `MYSQL_ROOT_PASSWORD/MYSQL_PASSWORD` 只在**数据卷首次初始化**时生效；换密码需重建卷。
@@ -65,7 +66,7 @@ COS_SECRET_KEY=...
 ```bash
 docker compose up -d --build
 docker compose ps          # app/db 均 healthy
-curl -s http://127.0.0.1:3000/api/health
+curl -s http://127.0.0.1:16300/api/health   # 与 APP_PORT 一致
 ```
 
 ## 5. Nginx 反向代理 + HTTPS
@@ -82,7 +83,7 @@ server {
     server_name 163.songguoren.com;
 
     location / {
-        proxy_pass http://127.0.0.1:3000;   # 与 APP_PORT 一致
+        proxy_pass http://127.0.0.1:16300;  # 与 .env 的 APP_PORT 一致，独占端口防串台
         proxy_http_version 1.1;
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
@@ -115,6 +116,7 @@ sudo certbot --nginx -d 163.songguoren.com
 ## 7. 验收清单
 
 - [ ] `https://163.songguoren.com/api/health` 返回 `{"status":"ok","db":"ok"}`
+- [ ] 域名打开的是梦号坊登录页（若出现别人的应用 → 端口串台，换 APP_PORT 重部署）
 - [ ] 登录页国风视觉正常、登录成功
 - [ ] 工作台三行统计有数
 - [ ] 商品录入 → 选图上传 → COS 直传成功（若失败查 CORS）
