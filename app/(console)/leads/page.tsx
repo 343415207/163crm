@@ -7,11 +7,13 @@ import {
   App,
   Button,
   Card,
+  Col,
   DatePicker,
   Form,
   Input,
   Modal,
   Radio,
+  Row,
   Select,
   Space,
   Table,
@@ -237,7 +239,14 @@ export default function LeadsPage() {
         ]}
       />
 
-      <Modal title="新增线索" open={modalOpen} onOk={submit} onCancel={() => setModalOpen(false)} destroyOnClose>
+      <Modal
+        title="新增线索"
+        open={modalOpen}
+        onOk={submit}
+        onCancel={() => setModalOpen(false)}
+        destroyOnClose
+        width={640}
+      >
         <Form
           form={form}
           layout="vertical"
@@ -272,57 +281,75 @@ export default function LeadsPage() {
                   />
                 </Form.Item>
               ) : (
-                <>
-                  <Form.Item
-                    name="customerName"
-                    label="客户姓名/昵称"
-                    rules={[{ required: true, message: "请输入客户姓名" }]}
-                  >
-                    <Input placeholder="客户姓名或昵称" />
-                  </Form.Item>
-                  <Space size={12} wrap>
+                <Row gutter={12}>
+                  <Col span={12}>
+                    <Form.Item
+                      name="customerName"
+                      label="客户姓名/昵称"
+                      rules={[{ required: true, message: "请输入客户姓名" }]}
+                    >
+                      <Input placeholder="姓名或昵称" />
+                    </Form.Item>
+                  </Col>
+                  <Col span={12}>
                     <Form.Item name="phone" label="手机号">
-                      <Input placeholder="手机号（选填）" style={{ width: 160 }} />
+                      <Input placeholder="手机号（选填）" />
                     </Form.Item>
+                  </Col>
+                  <Col span={12}>
                     <Form.Item name="wechat" label="微信号">
-                      <Input placeholder="微信号（选填）" style={{ width: 160 }} />
+                      <Input placeholder="微信号（选填）" />
                     </Form.Item>
+                  </Col>
+                  <Col span={12}>
                     <Form.Item name="source" label="来源">
-                      <Input placeholder="闲鱼/抖音/介绍" style={{ width: 160 }} />
+                      <Input placeholder="闲鱼/抖音/介绍" />
                     </Form.Item>
-                  </Space>
-                  <Form.Item name="tags" label="标签（逗号分隔）">
-                    <Input placeholder="如：vip，急买" />
-                  </Form.Item>
-                  <Form.Item name="customerRemark" label="客户备注">
-                    <Input.TextArea rows={2} placeholder="客户特征、偏好等（选填）" />
-                  </Form.Item>
-                </>
+                  </Col>
+                  <Col span={24}>
+                    <Form.Item name="tags" label="标签（逗号分隔）">
+                      <Input placeholder="如：vip，急买" />
+                    </Form.Item>
+                  </Col>
+                  <Col span={24}>
+                    <Form.Item name="customerRemark" label="客户备注">
+                      <Input.TextArea rows={2} placeholder="客户特征、偏好等（选填）" />
+                    </Form.Item>
+                  </Col>
+                </Row>
               )
             }
           </Form.Item>
-          <Form.Item name="type" label="类型" rules={[{ required: true }]}>
-            <Select
-              options={LEAD_TYPES.map((t) => ({ value: t, label: t === "PURCHASE" ? "购买" : "售卖" }))}
-            />
-          </Form.Item>
-          <Form.Item name="title" label="标题" rules={[{ required: true, message: "请输入标题" }]}>
-            <Input placeholder="如：求购175化生寺" />
-          </Form.Item>
+          <Row gutter={12}>
+            <Col span={12}>
+              <Form.Item name="type" label="类型" rules={[{ required: true }]}>
+                <Select
+                  options={LEAD_TYPES.map((t) => ({ value: t, label: t === "PURCHASE" ? "购买" : "售卖" }))}
+                />
+              </Form.Item>
+            </Col>
+            <Col span={12}>
+              <Form.Item name="nextFollowUpAt" label="下次跟进时间">
+                <DatePicker showTime style={{ width: "100%" }} placeholder="约定下次沟通（选填）" />
+              </Form.Item>
+            </Col>
+            <Col span={24}>
+              <Form.Item name="title" label="标题" rules={[{ required: true, message: "请输入标题" }]}>
+                <Input placeholder="如：求购175化生寺" />
+              </Form.Item>
+            </Col>
+          </Row>
           <Form.Item noStyle shouldUpdate={(a, b) => a.type !== b.type}>
             {({ getFieldValue }) =>
               getFieldValue("type") === "PURCHASE" ? (
                 <Form.Item name="purchaseIntention" label="购买意向">
-                  <Input.TextArea rows={3} placeholder="预算、门派、等级要求等（自由文本）" />
+                  <Input.TextArea rows={2} placeholder="预算、门派、等级要求等（自由文本）" />
                 </Form.Item>
               ) : null
             }
           </Form.Item>
           <Form.Item name="leadRemark" label="线索备注">
             <Input.TextArea rows={2} placeholder="线索相关备注（选填）" />
-          </Form.Item>
-          <Form.Item name="nextFollowUpAt" label="下次跟进时间">
-            <DatePicker showTime style={{ width: 220 }} placeholder="约定下次沟通时间（选填）" />
           </Form.Item>
         </Form>
       </Modal>
