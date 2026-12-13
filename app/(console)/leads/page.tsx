@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   App,
   Button,
@@ -50,6 +51,7 @@ const fmtTime = (s: string | null) =>
   s ? new Date(s).toLocaleString("zh-CN", { hour12: false }) : "—";
 
 export default function LeadsPage() {
+  const router = useRouter();
   const { message } = App.useApp();
   const [data, setData] = useState<ListResp>({ items: [], page: 1, pageSize: 20, total: 0 });
   const [loading, setLoading] = useState(false);
@@ -201,6 +203,10 @@ export default function LeadsPage() {
         rowKey="id"
         loading={loading}
         dataSource={data.items}
+        onRow={(record) => ({
+          onClick: () => router.push(`/leads/${record.id}`),
+          style: { cursor: "pointer" },
+        })}
         pagination={{
           current: data.page,
           pageSize: data.pageSize,
