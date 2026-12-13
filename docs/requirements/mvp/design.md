@@ -144,7 +144,7 @@ flowchart TD
 | object_key | varchar(500) | NOT NULL，COS 对象键 |
 | original_name | varchar(255) | 原始文件名 |
 | mime_type | varchar(100) | 仅允许 JPEG/PNG/WebP |
-| size_bytes | bigint | 正数且不超过上传限制 |
+| size_bytes | int | 正数且不超过上传限制（10 MiB 上限下 int 充裕） |
 | sort_order | integer | NOT NULL |
 | is_cover | boolean | NOT NULL DEFAULT false |
 | created_at | datetime(3) | NOT NULL |

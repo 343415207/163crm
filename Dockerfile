@@ -17,6 +17,15 @@ COPY . .
 ENV NODE_ENV=production
 RUN npm run build
 
+# 一次性迁移服务：compose 里 migrate 使用该阶段执行 prisma migrate deploy
+FROM base AS migrator
+WORKDIR /app
+RUN apk add --no-cache openssl
+COPY --from=deps /app/node_modules ./node_modules
+COPY prisma ./prisma
+COPY package.json ./
+CMD ["npx", "prisma", "migrate", "deploy"]
+
 FROM base AS runner
 WORKDIR /app
 ENV NODE_ENV=production

@@ -1,0 +1,190 @@
+// 163CRM 数据模型（对照 docs/requirements/mvp/design.md §4.2）
+// MySQL 8 · InnoDB · utf8mb4 · uuid 主键(char 36) · datetime(3) 存 UTC
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+/// 系统用户。role: ADMIN | OPERATOR；status: ACTIVE | DISABLED
+model User {
+  id           String   @id @default(uuid()) @db.Char(36)
+  username     String   @unique @db.VarChar(64)
+  passwordHash String   @map("password_hash") @db.VarChar(255)
+  displayName  String   @map("display_name") @db.VarChar(100)
+  role         String   @db.VarChar(20)
+  status       String   @db.VarChar(20)
+  createdAt    DateTime @map("created_at") @default(now()) @db.DateTime(3)
+  updatedAt    DateTime @map("updated_at") @updatedAt @db.DateTime(3)
+
+  ownedLeads               Lead[]          @relation("LeadOwner")
+  createdLeads             Lead[]          @relation("LeadCreatedBy")
+  updatedLeads             Lead[]          @relation("LeadUpdatedBy")
+  leadFollowUps            LeadFollowUp[]
+  createdCustomers         Customer[]      @relation("CustomerCreatedBy")
+  updatedCustomers         Customer[]      @relation("CustomerUpdatedBy")
+  createdProducts          Product[]       @relation("ProductCreatedBy")
+  updatedProducts          Product[]       @relation("ProductUpdatedBy")
+  createdLeadProducts      LeadProduct[]
+
+  @@map("users")
+}
+
+/// 客户（外部买家/卖家联系人）。软删除。
+model Customer {
+  id         String    @id @default(uuid()) @db.Char(36)
+  name       String    @db.VarChar(120)
+  phone      String?   @db.VarChar(40)
+  wechat     String?   @db.VarChar(120)
+  source     String?   @db.VarChar(80)
+  tags       Json      @default("[]")
+  remark     String?
+  createdById String   @map("created_by") @db.Char(36)
+  updatedById String   @map("updated_by") @db.Char(36)
+  createdAt  DateTime  @map("created_at") @default(now()) @db.DateTime(3)
+  updatedAt  DateTime  @map("updated_at") @updatedAt @db.DateTime(3)
+  deletedAt  DateTime? @map("deleted_at") @db.DateTime(3)
+
+  createdBy   User         @relation("CustomerCreatedBy", fields: [createdById], references: [id])
+  updatedBy   User         @relation("CustomerUpdatedBy", fields: [updatedById], references: [id])
+  leads       Lead[]
+  sellerProducts Product[] @relation("ProductSeller")
+
+  @@index([name])
+  @@index([phone])
+  @@index([wechat])
+  @@map("customers")
+}
+
+/// 线索。type: PURCHASE | SALE；status 按类型校验（服务层状态机）。软删除。
+model Lead {
+  id                String    @id @default(uuid()) @db.Char(36)
+  customerId        String    @map("customer_id") @db.Char(36)
+  type              String    @db.VarChar(20)
+  title             String    @db.VarChar(200)
+  purchaseIntention String?   @map("purchase_intention")
+  status            String    @db.VarChar(30)
+  ownerId           String?   @map("owner_id") @db.Char(36)
+  nextFollowUpAt    DateTime? @map("next_follow_up_at") @db.DateTime(3)
+  remark            String?
+  createdById       String    @map("created_by") @db.Char(36)
+  updatedById       String    @map("updated_by") @db.Char(36)
+  createdAt         DateTime  @map("created_at") @default(now()) @db.DateTime(3)
+  updatedAt         DateTime  @map("updated_at") @updatedAt @db.DateTime(3)
+  deletedAt         DateTime? @map("deleted_at") @db.DateTime(3)
+
+  customer     Customer        @relation(fields: [customerId], references: [id])
+  owner        User?           @relation("LeadOwner", fields: [ownerId], references: [id])
+  createdBy    User            @relation("LeadCreatedBy", fields: [createdById], references: [id])
+  updatedBy    User            @relation("LeadUpdatedBy", fields: [updatedById], references: [id])
+  followUps    LeadFollowUp[]
+  leadProducts LeadProduct[]
+  sourceProduct Product?       @relation("ProductSourceLead")
+
+  @@index([type, status, ownerId])
+  @@index([nextFollowUpAt])
+  @@index([customerId])
+  @@index([updatedAt])
+  @@map("leads")
+}
+
+/// 跟进记录（追加式，不修改不删除）。
+model LeadFollowUp {
+  id              String    @id @default(uuid()) @db.Char(36)
+  leadId          String    @map("lead_id") @db.Char(36)
+  contactType     String    @map("contact_type") @db.VarChar(20)
+  content         String
+  customerFeedback String?  @map("customer_feedback")
+  nextFollowUpAt  DateTime? @map("next_follow_up_at") @db.DateTime(3)
+  createdById     String    @map("created_by") @db.Char(36)
+  createdAt       DateTime  @map("created_at") @default(now()) @db.DateTime(3)
+
+  lead       Lead @relation(fields: [leadId], references: [id])
+  createdBy  User @relation(fields: [createdById], references: [id])
+
+  @@index([leadId, createdAt(sort: Desc)])
+  @@map("lead_follow_ups")
+}
+
+/// 商品。type: GAME_ACCOUNT；status: PENDING | FOR_SALE | RESERVED | SOLD | OFF_SHELF。软删除。
+model Product {
+  id               String    @id @default(uuid()) @db.Char(36)
+  type             String    @default("GAME_ACCOUNT") @db.VarChar(30)
+  name             String    @db.VarChar(200)
+  game             String    @default("梦幻西游") @db.VarChar(80)
+  server           String?   @db.VarChar(120)
+  school           String?   @db.VarChar(80)
+  level            Int?
+  characterName    String?   @map("character_name") @db.VarChar(120)
+  accountNo        String?   @map("account_no") @db.VarChar(120)
+  status           String    @default("PENDING") @db.VarChar(30)
+  sellerCustomerId String?   @map("seller_customer_id") @db.Char(36)
+  sourceLeadId     String?   @unique @map("source_lead_id") @db.Char(36)
+  sellingPrice     Decimal?  @map("selling_price") @db.Decimal(12, 2)
+  dealPrice        Decimal?  @map("deal_price") @db.Decimal(12, 2)
+  remark           String?
+  createdById      String    @map("created_by") @db.Char(36)
+  updatedById      String    @map("updated_by") @db.Char(36)
+  createdAt        DateTime  @map("created_at") @default(now()) @db.DateTime(3)
+  updatedAt        DateTime  @map("updated_at") @updatedAt @db.DateTime(3)
+  deletedAt        DateTime? @map("deleted_at") @db.DateTime(3)
+
+  sellerCustomer Customer?      @relation("ProductSeller", fields: [sellerCustomerId], references: [id])
+  sourceLead     Lead?          @relation("ProductSourceLead", fields: [sourceLeadId], references: [id])
+  createdBy      User           @relation("ProductCreatedBy", fields: [createdById], references: [id])
+  updatedBy      User           @relation("ProductUpdatedBy", fields: [updatedById], references: [id])
+  images         ProductImage[]
+  leadProducts   LeadProduct[]
+
+  @@index([type, status])
+  @@index([server])
+  @@index([school])
+  @@index([level])
+  @@index([characterName])
+  @@index([accountNo])
+  @@map("products")
+}
+
+/// 商品图片元数据（文件在腾讯云 COS，库存 object_key）。
+model ProductImage {
+  id           String   @id @default(uuid()) @db.Char(36)
+  productId    String   @map("product_id") @db.Char(36)
+  objectKey    String   @map("object_key") @db.VarChar(500)
+  originalName String?  @map("original_name") @db.VarChar(255)
+  mimeType     String?  @map("mime_type") @db.VarChar(100)
+  sizeBytes    Int      @map("size_bytes")
+  sortOrder    Int      @map("sort_order")
+  isCover      Boolean  @default(false) @map("is_cover")
+  createdAt    DateTime @map("created_at") @default(now()) @db.DateTime(3)
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([productId, sortOrder])
+  @@map("product_images")
+}
+
+/// 线索-商品关联（购买线索的推荐记录）。
+/// status: RECOMMENDED | INTERESTED | NOT_INTERESTED | NEGOTIATING | DEALT
+model LeadProduct {
+  id          String   @id @default(uuid()) @db.Char(36)
+  leadId      String   @map("lead_id") @db.Char(36)
+  productId   String   @map("product_id") @db.Char(36)
+  status      String   @default("RECOMMENDED") @db.VarChar(30)
+  feedback    String?
+  createdById String   @map("created_by") @db.Char(36)
+  createdAt   DateTime @map("created_at") @default(now()) @db.DateTime(3)
+  updatedAt   DateTime @map("updated_at") @updatedAt @db.DateTime(3)
+
+  lead      Lead    @relation(fields: [leadId], references: [id])
+  product   Product @relation(fields: [productId], references: [id])
+  createdBy User    @relation(fields: [createdById], references: [id])
+
+  @@unique([leadId, productId])
+  @@index([leadId, status])
+  @@index([productId])
+  @@map("lead_products")
+}
