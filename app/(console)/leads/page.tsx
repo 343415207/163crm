@@ -24,6 +24,7 @@ import {
   ACTIVE_STATUSES,
 } from "@/lib/leads/status";
 import { LeadTypeTag, LeadStatusTag } from "@/lib/ui/status-tags";
+import { FilterBar } from "@/lib/ui/page-header";
 
 interface LeadRow {
   id: string;
@@ -122,7 +123,7 @@ export default function LeadsPage() {
         </Button>
       }
     >
-      <Space wrap style={{ marginBottom: 16 }}>
+      <FilterBar>
         <Select
           allowClear
           placeholder="类型"
@@ -159,7 +160,7 @@ export default function LeadsPage() {
         <Typography.Text type="secondary" style={{ fontSize: 12 }}>
           {ACTIVE_STATUSES.PURCHASE.length + ACTIVE_STATUSES.SALE.length} 种进行中状态可被待跟进筛选
         </Typography.Text>
-      </Space>
+      </FilterBar>
       <Table<LeadRow>
         rowKey="id"
         loading={loading}

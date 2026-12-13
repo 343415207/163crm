@@ -2,38 +2,39 @@
 
 import { Tag } from "antd";
 import type { CSSProperties } from "react";
+import { palette as c } from "@/lib/ui/tokens";
 
 /**
- * 状态标签：描线胶囊风（细边框 + 极淡底），弃用默认大色块
- * 配色为传统色语义：朱砂=成交、鎏金=在售/议价、黛蓝=预定/沟通、青碧=意向、墨灰=闲置
+ * 状态标签：描线胶囊风（细边框 + 极淡底）
+ * 语义色来自 lib/ui/tokens.ts：朱砂=成交、鎏金=在售/议价、黛蓝=预定/沟通、青碧=意向、墨灰=闲置
  */
 
 const LEAD_COLORS: Record<string, string> = {
-  NEW: "#7A7166",
-  DISCUSSING: "#4A6B8A",
-  RECOMMENDING: "#2E6E5E",
-  NEGOTIATING: "#8C6A1D",
-  WON: "#A93226",
-  COLLECTING_INFO: "#4A6B8A",
-  ACQUIRED: "#A93226",
-  PAUSED: "#A69C8D",
-  LOST: "#A69C8D",
+  NEW: c.ink2,
+  DISCUSSING: c.blueDye,
+  RECOMMENDING: c.jade,
+  NEGOTIATING: c.goldDeep,
+  WON: c.cinnabar,
+  COLLECTING_INFO: c.blueDye,
+  ACQUIRED: c.cinnabar,
+  PAUSED: c.idle,
+  LOST: c.idle,
 };
 
 const PRODUCT_COLORS: Record<string, string> = {
-  PENDING: "#7A7166",
-  FOR_SALE: "#8C6A1D",
-  RESERVED: "#4A6B8A",
-  SOLD: "#A93226",
-  OFF_SHELF: "#A69C8D",
+  PENDING: c.ink2,
+  FOR_SALE: c.goldDeep,
+  RESERVED: c.blueDye,
+  SOLD: c.cinnabar,
+  OFF_SHELF: c.idle,
 };
 
 const REC_COLORS: Record<string, string> = {
-  RECOMMENDED: "#7A7166",
-  INTERESTED: "#2E6E5E",
-  NOT_INTERESTED: "#A69C8D",
-  NEGOTIATING: "#8C6A1D",
-  DEALT: "#A93226",
+  RECOMMENDED: c.ink2,
+  INTERESTED: c.jade,
+  NOT_INTERESTED: c.idle,
+  NEGOTIATING: c.goldDeep,
+  DEALT: c.cinnabar,
 };
 
 function pill(color: string | undefined): CSSProperties {
@@ -51,9 +52,9 @@ function pill(color: string | undefined): CSSProperties {
 
 export function LeadTypeTag({ type }: { type: string }) {
   return type === "PURCHASE" ? (
-    <Tag style={pill("#A93226")}>购买</Tag>
+    <Tag style={pill(c.cinnabar)}>购买</Tag>
   ) : (
-    <Tag style={pill("#2E6E5E")}>售卖</Tag>
+    <Tag style={pill(c.jade)}>售卖</Tag>
   );
 }
 

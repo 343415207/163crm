@@ -153,7 +153,7 @@ export default function ProductDetailPage() {
         <Link href="/products">
           <Button icon={<ArrowLeftOutlined />}>返回</Button>
         </Link>
-        <Typography.Title level={4} style={{ margin: 0 }} className="font-display">
+        <Typography.Title level={4} style={{ margin: 0, fontWeight: 650 }}>
           {data.name}
         </Typography.Title>
         <ProductStatusTag status={data.status} labels={PRODUCT_STATUS_LABELS} />

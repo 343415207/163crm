@@ -14,6 +14,9 @@ import { STATUS_LABELS } from "@/lib/leads/status";
 import { PRODUCT_STATUS_LABELS } from "@/lib/products/status";
 import { LeadTypeTag, LeadStatusTag, ProductStatusTag } from "@/lib/ui/status-tags";
 import { CloudEmpty } from "@/lib/ui/empty";
+import { PageHeader } from "@/lib/ui/page-header";
+import { StatCard } from "@/lib/ui/stat-card";
+import { palette as c } from "@/lib/ui/tokens";
 
 interface DashboardData {
   followUps: { today: number; overdue: number };
@@ -31,74 +34,6 @@ interface DashboardData {
 
 const fmtTime = (s: string | null) =>
   s ? new Date(s).toLocaleString("zh-CN", { hour12: false }) : "—";
-
-const STAT_DEFS = [
-  {
-    key: "today" as const,
-    label: "今日待跟进",
-    icon: <ClockCircleOutlined />,
-    color: "#8C6A1D",
-    get: (d: DashboardData) => d.followUps.today,
-  },
-  {
-    key: "overdue" as const,
-    label: "逾期待跟进",
-    icon: <WarningOutlined />,
-    color: "#A93226",
-    get: (d: DashboardData) => d.followUps.overdue,
-  },
-  {
-    key: "forSale" as const,
-    label: "出售中商品",
-    icon: <ShopOutlined />,
-    color: "#2E6E5E",
-    get: (d: DashboardData) => d.productCounts.FOR_SALE,
-  },
-  {
-    key: "sold" as const,
-    label: "已售出商品",
-    icon: <DollarOutlined />,
-    color: "#4A6B8A",
-    get: (d: DashboardData) => d.productCounts.SOLD,
-  },
-];
-
-function StatCard({ def, value }: { def: (typeof STAT_DEFS)[number]; value: number }) {
-  return (
-    <div
-      className="premium-card soft-shadow"
-      style={{
-        background: "#FFFDF8",
-        borderRadius: 6,
-        border: "1px solid #EDE5D2",
-        borderTop: "2px solid #C9A227",
-        padding: "18px 20px 16px",
-      }}
-    >
-      <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 10 }}>
-        <span
-          style={{
-            width: 32,
-            height: 32,
-            borderRadius: 999,
-            display: "inline-flex",
-            alignItems: "center",
-            justifyContent: "center",
-            fontSize: 15,
-            color: def.color,
-            background: `${def.color}14`,
-          }}
-        >
-          {def.icon}
-        </span>
-        <span style={{ fontSize: 13, color: "#7A7166", letterSpacing: 1 }}>{def.label}</span>
-      </div>
-      <div className="stat-value num" style={{ color: def.key === "overdue" && value > 0 ? "#A93226" : "#3B3630" }}>
-        {value}
-      </div>
-    </div>
-  );
-}
 
 export default function WorkbenchPage() {
   const [data, setData] = useState<DashboardData | null>(null);
@@ -121,22 +56,49 @@ export default function WorkbenchPage() {
     );
   }
 
+  const today = new Date().toLocaleDateString("zh-CN", {
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+  });
+
   return (
     <div>
-      <div style={{ display: "flex", alignItems: "baseline", gap: 10, marginBottom: 18 }}>
-        <Typography.Title level={4} style={{ margin: 0 }} className="font-display">
-          坊市总览
-        </Typography.Title>
-        <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-          {new Date().toLocaleDateString("zh-CN", { year: "numeric", month: "long", day: "numeric" })}
-        </Typography.Text>
-      </div>
+      <PageHeader brand title="坊市总览" subtitle={today} />
       <Row gutter={[16, 16]}>
-        {STAT_DEFS.map((def) => (
-          <Col key={def.key} xs={12} md={6}>
-            <StatCard def={def} value={def.get(data)} />
-          </Col>
-        ))}
+        <Col xs={12} md={6}>
+          <StatCard
+            label="今日待跟进"
+            value={data.followUps.today}
+            icon={<ClockCircleOutlined />}
+            color={c.goldDeep}
+          />
+        </Col>
+        <Col xs={12} md={6}>
+          <StatCard
+            label="逾期待跟进"
+            value={data.followUps.overdue}
+            icon={<WarningOutlined />}
+            color={c.cinnabar}
+            alarm
+          />
+        </Col>
+        <Col xs={12} md={6}>
+          <StatCard
+            label="出售中商品"
+            value={data.productCounts.FOR_SALE}
+            icon={<ShopOutlined />}
+            color={c.jade}
+          />
+        </Col>
+        <Col xs={12} md={6}>
+          <StatCard
+            label="已售出商品"
+            value={data.productCounts.SOLD}
+            icon={<DollarOutlined />}
+            color={c.blueDye}
+          />
+        </Col>
 
         <Col xs={24} md={14}>
           <Card title="近期线索" styles={{ body: { paddingTop: 4, paddingBottom: 8 } }}>
@@ -153,15 +115,15 @@ export default function WorkbenchPage() {
                     gap: 8,
                     flexWrap: "wrap",
                     padding: "10px 2px",
-                    borderBottom: "1px solid #F0EADC",
+                    borderBottom: `1px solid ${c.rowLine}`,
                   }}
                 >
                   <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
                     <LeadTypeTag type={l.type} />
-                    <Link href={`/leads/${l.id}`} style={{ fontWeight: 500, color: "#3B3630" }}>
+                    <Link href={`/leads/${l.id}`} style={{ fontWeight: 500, color: c.ink }}>
                       {l.title}
                     </Link>
-                    <span style={{ color: "#A69C8D", fontSize: 12 }}>{l.customerName}</span>
+                    <span style={{ color: c.ink3, fontSize: 12 }}>{l.customerName}</span>
                   </div>
                   <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
                     <LeadStatusTag status={l.status} labels={STATUS_LABELS} />
@@ -185,7 +147,7 @@ export default function WorkbenchPage() {
                     justifyContent: "space-between",
                     alignItems: "center",
                     padding: "8px 4px",
-                    borderBottom: "1px solid #F0EADC",
+                    borderBottom: `1px solid ${c.rowLine}`,
                   }}
                 >
                   <ProductStatusTag status={k} labels={PRODUCT_STATUS_LABELS} />
@@ -195,7 +157,7 @@ export default function WorkbenchPage() {
                 </div>
               ))}
             </div>
-            <div style={{ marginTop: 14, color: "#A69C8D", fontSize: 12, letterSpacing: 2 }}>
+            <div style={{ marginTop: 14, color: c.ink3, fontSize: 12, letterSpacing: 2 }}>
               藏品五库 · 一览无余
             </div>
           </Card>

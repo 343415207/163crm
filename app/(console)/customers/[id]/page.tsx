@@ -49,7 +49,7 @@ export default function CustomerDetailPage() {
         <Link href="/customers">
           <Button icon={<ArrowLeftOutlined />}>返回</Button>
         </Link>
-        <Typography.Title level={4} style={{ margin: 0 }} className="font-display">
+        <Typography.Title level={4} style={{ margin: 0, fontWeight: 650 }}>
           {data.name}
         </Typography.Title>
       </Space>

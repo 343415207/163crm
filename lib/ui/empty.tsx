@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * 国风空状态：云纹 SVG + 文案
+ * 国风空状态：云纹 SVG + 文案（装饰线可用浅灰，文字用 AA 级三级灰）
  */
 export function CloudEmpty({ text = "暂无内容" }: { text?: string }) {
   return (
@@ -14,7 +14,7 @@ export function CloudEmpty({ text = "暂无内容" }: { text?: string }) {
         <circle cx="48" cy="12" r="1.6" fill="#C9A227" />
         <circle cx="56" cy="8" r="1.1" fill="#C9A227" opacity="0.6" />
       </svg>
-      <div style={{ color: "#A69C8D", fontSize: 13, marginTop: 10, letterSpacing: 1 }}>{text}</div>
+      <div style={{ color: "var(--ink-3)", fontSize: 13, marginTop: 10, letterSpacing: 1 }}>{text}</div>
     </div>
   );
 }

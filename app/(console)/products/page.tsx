@@ -20,6 +20,7 @@ import { PlusOutlined, SearchOutlined } from "@ant-design/icons";
 import { apiGet, apiPost, ApiError } from "@/lib/api-client";
 import { PRODUCT_STATUSES, PRODUCT_STATUS_LABELS } from "@/lib/products/status";
 import { ProductStatusTag } from "@/lib/ui/status-tags";
+import { FilterBar } from "@/lib/ui/page-header";
 
 interface ProductRow {
   id: string;
@@ -92,7 +93,7 @@ export default function ProductsPage() {
         </Button>
       }
     >
-      <Space wrap style={{ marginBottom: 16 }}>
+      <FilterBar>
         <Input
           allowClear
           prefix={<SearchOutlined />}
@@ -122,7 +123,7 @@ export default function ProductsPage() {
           options={PRODUCT_STATUSES.map((s) => ({ value: s, label: PRODUCT_STATUS_LABELS[s] }))}
           onChange={(v) => setFilters((f) => ({ ...f, status: v }))}
         />
-      </Space>
+      </FilterBar>
       <Table<ProductRow>
         rowKey="id"
         loading={loading}
