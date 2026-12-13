@@ -179,22 +179,22 @@ export default function WorkbenchPage() {
       <div style={{ display: "grid", gap: 16 }}>
         <DomainRow
           icon={<ShoppingCartOutlined />}
-          label="购买中线索"
-          value={data.activeLeads.PURCHASE}
+          label="购买线索"
+          value={purchaseItems.reduce((s, it) => s + it.count, 0)}
           color={c.jade}
           items={purchaseItems}
         />
         <DomainRow
           icon={<AimOutlined />}
-          label="售卖中线索"
-          value={data.activeLeads.SALE}
+          label="售卖线索"
+          value={saleItems.reduce((s, it) => s + it.count, 0)}
           color={c.blueDye}
           items={saleItems}
         />
         <DomainRow
           icon={<ShopOutlined />}
-          label="售卖中商品"
-          value={data.productCounts.FOR_SALE}
+          label="商品概览"
+          value={productItems.reduce((s, it) => s + it.count, 0)}
           color={c.goldDeep}
           items={productItems}
         />
