@@ -1,6 +1,6 @@
-# 163CRM
+# 梦号坊（163CRM）
 
-面向梦幻西游游戏账号商的轻量 CRM：客户、线索（购买/售卖）、跟进记录、商品（游戏账号）与图片管理。
+面向梦幻西游游戏账号商的轻量 CRM：客户、线索（购买/售卖）、跟进记录、商品（游戏账号）与图片管理。页面展示名为「梦号坊」，仓库名 163crm 保持不变。
 
 - 需求文档：[docs/requirements/mvp/prd.md](docs/requirements/mvp/prd.md)
 - 技术设计：[docs/requirements/mvp/design.md](docs/requirements/mvp/design.md)

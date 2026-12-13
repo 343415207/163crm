@@ -48,7 +48,7 @@ export default function LoginPage() {
         <div style={{ textAlign: "center", marginBottom: 28 }}>
           <div
             style={{
-              fontSize: 40,
+              fontSize: 48,
               lineHeight: 1.1,
               fontWeight: 700,
               color: "#B03A2E",
@@ -56,7 +56,7 @@ export default function LoginPage() {
               fontFamily: '"Kaiti SC", "STKaiti", "KaiTi", serif',
             }}
           >
-            163CRM
+            梦号坊
           </div>
           <div style={{ marginTop: 10, color: "#8C5A2B", letterSpacing: 2 }}>
             梦幻西游 · 账号台账

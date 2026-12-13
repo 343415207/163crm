@@ -7,7 +7,7 @@ import { mhxyTheme } from "@/lib/theme";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "163CRM · 梦幻西游账号台账",
+  title: "梦号坊 · 梦幻西游账号台账",
   description: "梦幻西游游戏账号商轻量 CRM",
 };
 
