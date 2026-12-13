@@ -5,6 +5,7 @@
 - 需求文档：[docs/requirements/mvp/prd.md](docs/requirements/mvp/prd.md)
 - 技术设计：[docs/requirements/mvp/design.md](docs/requirements/mvp/design.md)
 - 任务清单：[docs/requirements/mvp/task-list.md](docs/requirements/mvp/task-list.md)
+- 生产部署（共用服务器/域名/Nginx/HTTPS）：[docs/deploy.md](docs/deploy.md)
 
 ## 技术栈
 

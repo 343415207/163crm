@@ -13,7 +13,8 @@ services:
   app:
     build: .
     ports:
-      - "3000:3000"
+      # 只绑本机回环，由 Nginx/Caddy 反代对外；共用服务器避免端口暴露与冲突
+      - "127.0.0.1:${APP_PORT:-3000}:3000"
     environment:
       NODE_ENV: production
       # Compose 网络内数据库主机为 db
@@ -56,8 +57,8 @@ services:
       MYSQL_USER: 163crm
       MYSQL_PASSWORD: ${MYSQL_PASSWORD:-163crm_dev}
     ports:
-      # 宿主机 13306，避免与本机已有 MySQL 冲突
-      - "13306:3306"
+      # 只绑本机回环（本地开发连 localhost:13306）；与他人端口冲突时可改 DB_HOST_PORT
+      - "${DB_HOST_PORT:-127.0.0.1:13306}:3306"
     volumes:
       - mysql_data:/var/lib/mysql
       - ./docker/mysql-init:/docker-entrypoint-initdb.d:ro
