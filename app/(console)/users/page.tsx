@@ -9,6 +9,7 @@ import {
   Input,
   Modal,
   Select,
+  Space,
   Switch,
   Table,
   Tag,
@@ -39,6 +40,9 @@ export default function UsersPage() {
   const [loading, setLoading] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
   const [form] = Form.useForm();
+  const [editOpen, setEditOpen] = useState(false);
+  const [editing, setEditing] = useState<UserRow | null>(null);
+  const [editForm] = Form.useForm();
 
   const load = useCallback(async (page = 1) => {
     setLoading(true);
@@ -65,6 +69,29 @@ export default function UsersPage() {
       load(1);
     } catch (e) {
       message.error(e instanceof ApiError ? e.message : "创建失败");
+    }
+  }
+
+  function openEdit(row: UserRow) {
+    setEditing(row);
+    editForm.setFieldsValue({ displayName: row.displayName, role: row.role, password: "" });
+    setEditOpen(true);
+  }
+
+  async function submitEdit() {
+    const v = await editForm.validateFields();
+    if (!editing) return;
+    try {
+      await apiPatch(`/api/v1/users/${editing.id}`, {
+        displayName: v.displayName,
+        role: v.role,
+        ...(v.password ? { password: v.password } : {}),
+      });
+      message.success("用户已更新");
+      setEditOpen(false);
+      load(data.page);
+    } catch (e) {
+      message.error(e instanceof ApiError ? e.message : "更新失败");
     }
   }
 
@@ -123,6 +150,13 @@ export default function UsersPage() {
             dataIndex: "createdAt",
             render: (v) => new Date(v).toLocaleString("zh-CN", { hour12: false }),
           },
+          {
+            title: "操作",
+            width: 80,
+            render: (_, row) => (
+              <a onClick={() => openEdit(row)}>编辑</a>
+            ),
+          },
         ]}
       />
       <Typography.Text type="secondary" style={{ fontSize: 12 }}>
@@ -154,6 +188,36 @@ export default function UsersPage() {
                 { value: "ADMIN", label: "管理员" },
               ]}
             />
+          </Form.Item>
+        </Form>
+      </Modal>
+
+      <Modal
+        title={`编辑用户${editing ? ` · ${editing.username}` : ""}`}
+        open={editOpen}
+        onOk={submitEdit}
+        onCancel={() => setEditOpen(false)}
+        destroyOnClose
+      >
+        <Form form={editForm} layout="vertical" style={{ marginTop: 16 }}>
+          <Form.Item name="displayName" label="显示名" rules={[{ required: true, message: "请输入显示名" }]}>
+            <Input placeholder="显示名" />
+          </Form.Item>
+          <Form.Item name="role" label="角色" rules={[{ required: true }]}>
+            <Select
+              options={[
+                { value: "OPERATOR", label: "运营人员" },
+                { value: "ADMIN", label: "管理员" },
+              ]}
+            />
+          </Form.Item>
+          <Form.Item
+            name="password"
+            label="重置密码"
+            extra="留空表示不修改密码"
+            rules={[{ min: 8, message: "至少 8 位" }]}
+          >
+            <Input.Password placeholder="输入新密码以重置（选填）" />
           </Form.Item>
         </Form>
       </Modal>
