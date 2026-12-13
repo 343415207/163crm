@@ -6,6 +6,7 @@ import {
   App,
   Button,
   Card,
+  DatePicker,
   Form,
   Input,
   Modal,
@@ -116,6 +117,11 @@ export default function LeadsPage() {
           name: v.customerName,
           phone: v.phone || undefined,
           wechat: v.wechat || undefined,
+          source: v.source || undefined,
+          tags: v.tags
+            ? v.tags.split(/[,，]/).map((t: string) => t.trim()).filter(Boolean)
+            : [],
+          remark: v.customerRemark || undefined,
         });
         customerId = customer.id;
       }
@@ -124,6 +130,8 @@ export default function LeadsPage() {
         type: v.type,
         title: v.title,
         purchaseIntention: v.purchaseIntention,
+        remark: v.leadRemark,
+        nextFollowUpAt: v.nextFollowUpAt ? v.nextFollowUpAt.toISOString() : undefined,
         status: "NEW",
       });
       message.success("线索已创建");
@@ -273,7 +281,16 @@ export default function LeadsPage() {
                     <Form.Item name="wechat" label="微信号">
                       <Input placeholder="微信号（选填）" style={{ width: 160 }} />
                     </Form.Item>
+                    <Form.Item name="source" label="来源">
+                      <Input placeholder="闲鱼/抖音/介绍" style={{ width: 160 }} />
+                    </Form.Item>
                   </Space>
+                  <Form.Item name="tags" label="标签（逗号分隔）">
+                    <Input placeholder="如：vip，急买" />
+                  </Form.Item>
+                  <Form.Item name="customerRemark" label="客户备注">
+                    <Input.TextArea rows={2} placeholder="客户特征、偏好等（选填）" />
+                  </Form.Item>
                 </>
               )
             }
@@ -294,6 +311,12 @@ export default function LeadsPage() {
                 </Form.Item>
               ) : null
             }
+          </Form.Item>
+          <Form.Item name="leadRemark" label="线索备注">
+            <Input.TextArea rows={2} placeholder="线索相关备注（选填）" />
+          </Form.Item>
+          <Form.Item name="nextFollowUpAt" label="下次跟进时间">
+            <DatePicker showTime style={{ width: 220 }} placeholder="约定下次沟通时间（选填）" />
           </Form.Item>
         </Form>
       </Modal>

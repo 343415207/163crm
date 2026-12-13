@@ -159,6 +159,7 @@ export async function POST(request: Request) {
       status,
       ownerId: b.ownerId ?? null,
       remark: orNull(b.remark) ?? null,
+      nextFollowUpAt: b.nextFollowUpAt ? new Date(b.nextFollowUpAt) : null,
       createdById: user.id,
       updatedById: user.id,
     },

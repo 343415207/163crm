@@ -9,6 +9,7 @@ export const LeadCreateBody = z.object({
   status: z.string().optional(),
   ownerId: z.string().uuid().nullable().optional(),
   remark: z.string().max(2000).optional().or(z.literal("")),
+  nextFollowUpAt: z.string().datetime({ offset: true }).nullable().optional(),
 });
 
 export const LeadUpdateBody = z.object({
