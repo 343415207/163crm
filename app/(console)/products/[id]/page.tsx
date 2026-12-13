@@ -102,16 +102,6 @@ export default function ProductDetailPage() {
       canTransitionProduct(data.status as ProductStatus, s),
   );
 
-  async function changeStatus(status: string) {
-    try {
-      await apiPost(`/api/v1/products/${params.id}/status`, { status });
-      message.success(`已流转至「${PRODUCT_STATUS_LABELS[status as ProductStatus]}」`);
-      load();
-    } catch (e) {
-      message.error(e instanceof ApiError ? e.message : "流转失败");
-    }
-  }
-
   /** COS 直传三步（共享工具） */
   async function customUpload(options: UploadRequestOption) {
     const { file, onSuccess, onError } = options;
@@ -151,6 +141,7 @@ export default function ProductDetailPage() {
       sellingPrice: data!.sellingPrice != null ? Number(data!.sellingPrice) : undefined,
       dealPrice: data!.dealPrice != null ? Number(data!.dealPrice) : undefined,
       remark: data!.remark ?? "",
+      status: data!.status,
     });
     setEditOpen(true);
   }
@@ -158,12 +149,17 @@ export default function ProductDetailPage() {
   async function submitEdit() {
     const v = await editForm.validateFields();
     try {
+      const { status, ...fields } = v;
       await apiPatch(`/api/v1/products/${params.id}`, {
-        ...v,
+        ...fields,
         sellingPrice: v.sellingPrice ?? null,
         dealPrice: v.dealPrice ?? null,
       });
-      message.success("商品信息已更新");
+      // 状态变更走状态机校验端点
+      if (status && status !== data!.status) {
+        await apiPost(`/api/v1/products/${params.id}/status`, { status });
+      }
+      message.success("商品已更新");
       setEditOpen(false);
       load();
     } catch (e) {
@@ -191,15 +187,6 @@ export default function ProductDetailPage() {
         <ProductStatusTag status={data.status} labels={PRODUCT_STATUS_LABELS} />
         <span style={{ flex: 1 }} />
         <Button onClick={openEdit}>编辑</Button>
-        {nextStatuses.length > 0 && (
-          <Select
-            placeholder="流转状态…"
-            style={{ width: 140 }}
-            value={null}
-            onChange={changeStatus}
-            options={nextStatuses.map((s) => ({ value: s, label: PRODUCT_STATUS_LABELS[s] }))}
-          />
-        )}
       </div>
 
       <Card title="账号资料" size="small" style={{ marginBottom: 16 }}>
@@ -333,19 +320,29 @@ export default function ProductDetailPage() {
             <Input placeholder="如：175化生寺满修号" />
           </Form.Item>
           <Row gutter={12}>
+            <Col span={8}>
+              <Form.Item name="status" label="状态">
+                <Select
+                  options={[
+                    { value: data.status, label: `${PRODUCT_STATUS_LABELS[data.status as ProductStatus]}（当前）` },
+                    ...nextStatuses.map((s) => ({ value: s, label: PRODUCT_STATUS_LABELS[s] })),
+                  ]}
+                />
+              </Form.Item>
+            </Col>
             <Col span={10}>
               <Form.Item name="server" label="服务器">
                 <Input placeholder="紫禁城" />
               </Form.Item>
             </Col>
-            <Col span={8}>
-              <Form.Item name="school" label="门派">
-                <Input placeholder="化生寺" />
-              </Form.Item>
-            </Col>
             <Col span={6}>
               <Form.Item name="level" label="等级">
                 <InputNumber min={1} max={999} placeholder="175" style={{ width: "100%" }} />
+              </Form.Item>
+            </Col>
+            <Col span={8}>
+              <Form.Item name="school" label="门派">
+                <Input placeholder="化生寺" />
               </Form.Item>
             </Col>
             <Col span={12}>
