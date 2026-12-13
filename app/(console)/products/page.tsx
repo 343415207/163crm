@@ -2,25 +2,30 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   App,
   Button,
   Card,
+  Col,
   Form,
   Image,
   Input,
   InputNumber,
   Modal,
+  Row,
   Select,
-  Space,
   Table,
   Tag,
+  Upload,
 } from "antd";
-import { PlusOutlined, SearchOutlined } from "@ant-design/icons";
+import type { UploadFile } from "antd";
+import { PlusOutlined, SearchOutlined, UploadOutlined } from "@ant-design/icons";
 import { apiGet, apiPost, ApiError } from "@/lib/api-client";
 import { PRODUCT_STATUSES, PRODUCT_STATUS_LABELS } from "@/lib/products/status";
 import { ProductStatusTag } from "@/lib/ui/status-tags";
 import { FilterBar } from "@/lib/ui/page-header";
+import { uploadProductImage } from "@/lib/products/upload-client";
 
 interface ProductRow {
   id: string;
@@ -43,12 +48,15 @@ interface ListResp {
 }
 
 export default function ProductsPage() {
+  const router = useRouter();
   const { message } = App.useApp();
   const [data, setData] = useState<ListResp>({ items: [], page: 1, pageSize: 20, total: 0 });
   const [loading, setLoading] = useState(false);
   const [filters, setFilters] = useState<{ q?: string; server?: string; school?: string; status?: string }>({});
   const [modalOpen, setModalOpen] = useState(false);
   const [form] = Form.useForm();
+  const [pendingFiles, setPendingFiles] = useState<UploadFile[]>([]);
+  const [creating, setCreating] = useState(false);
 
   // 支持从 URL 初始化筛选（工作台状态分布直达）
   useEffect(() => {
@@ -84,14 +92,33 @@ export default function ProductsPage() {
 
   async function submit() {
     const v = await form.validateFields();
+    setCreating(true);
     try {
-      await apiPost("/api/v1/products", v);
-      message.success("商品已创建，可继续上传图片");
+      // 建档 → 逐张直传（失败的文件提示后继续）
+      const created = await apiPost<{ id: string }>("/api/v1/products", v);
+      let okCount = 0;
+      for (const f of pendingFiles) {
+        if (!f.originFileObj) continue;
+        try {
+          await uploadProductImage(created.id, f.originFileObj);
+          okCount++;
+        } catch (e) {
+          message.warning(`「${f.name}」上传失败：${e instanceof ApiError ? e.message : "未知错误"}`);
+        }
+      }
+      message.success(
+        pendingFiles.length > 0
+          ? `商品已创建，${okCount}/${pendingFiles.length} 张图片上传成功`
+          : "商品已创建",
+      );
       setModalOpen(false);
       form.resetFields();
+      setPendingFiles([]);
       load(1);
     } catch (e) {
       message.error(e instanceof ApiError ? e.message : "创建失败");
+    } finally {
+      setCreating(false);
     }
   }
 
@@ -139,6 +166,10 @@ export default function ProductsPage() {
         rowKey="id"
         loading={loading}
         dataSource={data.items}
+        onRow={(record) => ({
+          onClick: () => router.push(`/products/${record.id}`),
+          style: { cursor: "pointer" },
+        })}
         pagination={{
           current: data.page,
           pageSize: data.pageSize,
@@ -191,35 +222,70 @@ export default function ProductsPage() {
         ]}
       />
 
-      <Modal title="录入商品" open={modalOpen} onOk={submit} onCancel={() => setModalOpen(false)} destroyOnClose>
+      <Modal
+        title="录入商品"
+        open={modalOpen}
+        onOk={submit}
+        confirmLoading={creating}
+        onCancel={() => {
+          setModalOpen(false);
+          setPendingFiles([]);
+        }}
+        destroyOnClose
+        width={640}
+      >
         <Form form={form} layout="vertical" style={{ marginTop: 16 }}>
           <Form.Item name="name" label="商品名称" rules={[{ required: true, message: "请输入名称" }]}>
             <Input placeholder="如：175化生寺满修号" />
           </Form.Item>
-          <Space size={12} wrap>
-            <Form.Item name="server" label="服务器">
-              <Input placeholder="紫禁城" style={{ width: 140 }} />
-            </Form.Item>
-            <Form.Item name="school" label="门派">
-              <Input placeholder="化生寺" style={{ width: 120 }} />
-            </Form.Item>
-            <Form.Item name="level" label="等级">
-              <InputNumber min={1} max={999} placeholder="175" style={{ width: 90 }} />
-            </Form.Item>
-          </Space>
-          <Space size={12} wrap>
-            <Form.Item name="characterName" label="角色名称">
-              <Input placeholder="角色名" style={{ width: 150 }} />
-            </Form.Item>
-            <Form.Item name="accountNo" label="账号编号">
-              <Input placeholder="账号编号" style={{ width: 150 }} />
-            </Form.Item>
-          </Space>
-          <Form.Item name="sellingPrice" label="期望售价（元）">
-            <InputNumber min={0} precision={2} placeholder="8800.00" style={{ width: 160 }} />
-          </Form.Item>
-          <Form.Item name="remark" label="备注">
-            <Input.TextArea rows={2} placeholder="装备、宝宝情况等" />
+          <Row gutter={12}>
+            <Col span={10}>
+              <Form.Item name="server" label="服务器">
+                <Input placeholder="紫禁城" />
+              </Form.Item>
+            </Col>
+            <Col span={8}>
+              <Form.Item name="school" label="门派">
+                <Input placeholder="化生寺" />
+              </Form.Item>
+            </Col>
+            <Col span={6}>
+              <Form.Item name="level" label="等级">
+                <InputNumber min={1} max={999} placeholder="175" style={{ width: "100%" }} />
+              </Form.Item>
+            </Col>
+            <Col span={12}>
+              <Form.Item name="characterName" label="角色名称">
+                <Input placeholder="角色名" />
+              </Form.Item>
+            </Col>
+            <Col span={6}>
+              <Form.Item name="sellingPrice" label="期望售价">
+                <InputNumber min={0} precision={2} placeholder="8800.00" style={{ width: "100%" }} />
+              </Form.Item>
+            </Col>
+            <Col span={6}>
+              <Form.Item name="accountNo" label="账号编号">
+                <Input placeholder="编号" />
+              </Form.Item>
+            </Col>
+            <Col span={24}>
+              <Form.Item name="remark" label="备注">
+                <Input.TextArea rows={2} placeholder="装备、宝宝情况等" />
+              </Form.Item>
+            </Col>
+          </Row>
+          <Form.Item label="商品图片（可多选，保存时一并上传）" style={{ marginBottom: 0 }}>
+            <Upload
+              multiple
+              accept=".jpg,.jpeg,.png,.webp"
+              listType="picture"
+              fileList={pendingFiles}
+              beforeUpload={() => false}
+              onChange={({ fileList }) => setPendingFiles(fileList)}
+            >
+              <Button icon={<UploadOutlined />}>选择图片（≤10MiB/张）</Button>
+            </Upload>
           </Form.Item>
         </Form>
       </Modal>

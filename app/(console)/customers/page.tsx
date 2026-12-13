@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   App,
   Button,
@@ -45,6 +46,7 @@ interface FormValues {
 }
 
 export default function CustomersPage() {
+  const router = useRouter();
   const { message } = App.useApp();
   const [data, setData] = useState<ListResp>({ items: [], page: 1, pageSize: 20, total: 0 });
   const [q, setQ] = useState("");
@@ -142,6 +144,10 @@ export default function CustomersPage() {
         rowKey="id"
         loading={loading}
         dataSource={data.items}
+        onRow={(record) => ({
+          onClick: () => router.push(`/customers/${record.id}`),
+          style: { cursor: "pointer" },
+        })}
         pagination={{
           current: data.page,
           pageSize: data.pageSize,
@@ -171,7 +177,7 @@ export default function CustomersPage() {
             title: "操作",
             width: 140,
             render: (_, row) => (
-              <Space>
+              <Space onClick={(e) => e.stopPropagation()}>
                 <a onClick={() => openEdit(row)}>编辑</a>
                 <Popconfirm title="确认删除该客户？" onConfirm={() => remove(row)}>
                   <a style={{ color: "#B03A2E" }}>删除</a>

@@ -27,10 +27,10 @@ import {
 } from "@ant-design/icons";
 import type { UploadRequestOption } from "rc-upload/lib/interface";
 import { apiDelete, apiGet, apiPatch, apiPost, ApiError } from "@/lib/api-client";
+import { uploadProductImage } from "@/lib/products/upload-client";
 import {
   PRODUCT_STATUSES,
   PRODUCT_STATUS_LABELS,
-  IMAGE_EXT_MAP,
   canTransitionProduct,
   isValidProductStatus,
   type ProductStatus,
@@ -104,32 +104,17 @@ export default function ProductDetailPage() {
     }
   }
 
-  /** COS 直传三步：签发预签名 → PUT 文件 → 保存元数据 */
+  /** COS 直传三步（共享工具） */
   async function customUpload(options: UploadRequestOption) {
     const { file, onSuccess, onError } = options;
-    const f = file as File;
-    const ext = f.name.split(".").pop()?.toLowerCase() ?? "";
-    const contentType = IMAGE_EXT_MAP[ext] ?? f.type;
     try {
       setUploading(true);
-      if (!IMAGE_EXT_MAP[ext]) throw new ApiError(40001, "仅支持 JPEG/PNG/WebP");
-      const { objectKey, uploadUrl } = await apiPost<{ objectKey: string; uploadUrl: string }>(
-        `/api/v1/products/${params.id}/images/upload-url`,
-        { fileName: f.name, contentType },
-      );
-      const put = await fetch(uploadUrl, {
-        method: "PUT",
-        headers: { "Content-Type": contentType },
-        body: f,
-      });
-      if (!put.ok) throw new ApiError(50001, `COS 直传失败（${put.status}）`);
-      await apiPost(`/api/v1/products/${params.id}/images`, { objectKey });
+      await uploadProductImage(params.id, file as File);
       onSuccess?.({});
       message.success("图片已上传");
       load();
     } catch (e) {
-      const msg = e instanceof ApiError ? e.message : "上传失败";
-      message.error(msg);
+      message.error(e instanceof ApiError ? e.message : "上传失败");
       onError?.(e as Error);
     } finally {
       setUploading(false);
