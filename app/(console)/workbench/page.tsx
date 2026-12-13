@@ -163,16 +163,11 @@ export default function WorkbenchPage() {
         title="坊市总览"
         subtitle={today}
         extra={
-          <span style={{ fontSize: 12, display: "inline-flex", gap: 12 }}>
-            <Link href="/leads?due=today" style={{ color: c.ink2 }}>
-              今日待跟进 <span className="num">{data.followUps.today}</span>
+          data.followUps.overdue > 0 ? (
+            <Link href="/leads?due=overdue" style={{ fontSize: 12, color: c.cinnabar }}>
+              逾期待跟进 <span className="num">{data.followUps.overdue}</span>
             </Link>
-            {data.followUps.overdue > 0 && (
-              <Link href="/leads?due=overdue" style={{ color: c.cinnabar }}>
-                逾期 <span className="num">{data.followUps.overdue}</span>
-              </Link>
-            )}
-          </span>
+          ) : undefined
         }
       />
 
