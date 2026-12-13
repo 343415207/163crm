@@ -43,6 +43,30 @@ docker compose ps   # app 与 db 均为 healthy 即成功
 |---|---|
 | `npm run dev` | 本地开发服务 |
 | `npm run build` | 生产构建（standalone） |
+| `npm run test` | 单元测试（状态机/时区工具等纯逻辑） |
 | `npm run lint` / `npm run format` | 代码检查 / 格式化 |
 | `docker compose config` | 校验编排文件 |
 | `docker compose exec db mysqladmin ping` | 数据库连通性 |
+
+## 数据备份与恢复
+
+```bash
+# 备份（写入 backups/，目录不入库）
+docker compose exec -T db mysqldump -u163crm -p163crm_dev \
+  --single-transaction --routines --triggers 163crm > backups/163crm-$(date +%Y%m%d-%H%M%S).sql
+
+# 恢复（谨慎：会覆盖现有数据）
+docker compose exec -T db mysql -u163crm -p163crm_dev 163crm < backups/<备份文件>.sql
+
+# 恢复演练：先恢复到校验库比对，确认无误再动业务库
+docker compose exec -T db mysql -uroot -p<root密码> -e "CREATE DATABASE 163crm_restore_test"
+docker compose exec -T db mysql -uroot -p<root密码> 163crm_restore_test < backups/<备份文件>.sql
+```
+
+升级应用版本前先执行一次备份。商品图片持久化由腾讯云 COS 保障，无需本地备份。
+
+## 运维提醒
+
+- **COS 凭证**：`COS_SECRET_ID/KEY` 仅存于服务端 `.env`（不入库）。若密钥曾泄露，立即到腾讯云控制台轮换。
+- **COS CORS**：浏览器预签名直传要求桶 `mengu-1251481375` 配置 CORS 规则——允许来源（含 `http://localhost:3000`）、方法 PUT/GET、头 `Content-Type`。未配置时前端上传会失败。
+- **健康检查**：`/api/health` 返回 200（含数据库 readiness）；容器重建后 MySQL 命名卷数据保留。

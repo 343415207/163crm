@@ -31,3 +31,6 @@ next-env.d.ts
 # editor
 .idea
 .vscode
+
+# 备份文件
+backups/
