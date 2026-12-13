@@ -149,30 +149,37 @@ export async function POST(request: Request) {
     }
   }
 
-  const created = await prisma.lead.create({
-    data: {
-      customerId: b.customerId,
-      type: b.type,
-      title: b.title,
-      // 售卖线索忽略购买意向字段
-      purchaseIntention: b.type === "PURCHASE" ? orNull(b.purchaseIntention) ?? null : null,
-      status,
-      ownerId: b.ownerId ?? null,
-      remark: orNull(b.remark) ?? null,
-      nextFollowUpAt: b.nextFollowUpAt ? new Date(b.nextFollowUpAt) : null,
-      createdById: user.id,
-      updatedById: user.id,
-    },
-    select: {
-      id: true,
-      customerId: true,
-      type: true,
-      title: true,
-      purchaseIntention: true,
-      status: true,
-      ownerId: true,
-      nextFollowUpAt: true,
-    },
+  const created = await prisma.$transaction(async (tx) => {
+    const lead = await tx.lead.create({
+      data: {
+        customerId: b.customerId,
+        type: b.type,
+        title: b.title,
+        // 售卖线索忽略购买意向字段
+        purchaseIntention: b.type === "PURCHASE" ? orNull(b.purchaseIntention) ?? null : null,
+        status,
+        ownerId: b.ownerId ?? null,
+        remark: orNull(b.remark) ?? null,
+        nextFollowUpAt: b.nextFollowUpAt ? new Date(b.nextFollowUpAt) : null,
+        createdById: user.id,
+        updatedById: user.id,
+      },
+      select: {
+        id: true,
+        customerId: true,
+        type: true,
+        title: true,
+        purchaseIntention: true,
+        status: true,
+        ownerId: true,
+        nextFollowUpAt: true,
+      },
+    });
+    // 初始状态日志
+    await tx.leadStatusLog.create({
+      data: { leadId: lead.id, fromStatus: null, toStatus: status, createdById: user.id },
+    });
+    return lead;
   });
   return ok(created, "创建成功");
 }

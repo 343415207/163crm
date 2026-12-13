@@ -28,6 +28,10 @@ export async function GET(_request: Request, ctx: { params: Promise<{ id: string
       customer: { select: { id: true, name: true, phone: true, wechat: true } },
       owner: { select: { id: true, displayName: true } },
       sourceProduct: { select: { id: true, name: true, status: true } },
+      statusLogs: {
+        orderBy: { createdAt: "desc" },
+        include: { createdBy: { select: { displayName: true } } },
+      },
       _count: { select: { followUps: true, leadProducts: true } },
     },
   });

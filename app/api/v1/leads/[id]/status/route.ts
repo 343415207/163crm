@@ -30,6 +30,9 @@ export async function POST(request: Request, ctx: { params: Promise<{ id: string
   if (!isValidStatus(type, next)) {
     return fail(BizErrorCode.ParamError, "状态与线索类型不匹配");
   }
+  if (next === lead.status) {
+    return fail(BizErrorCode.ParamError, "线索已处于该状态");
+  }
   if (!canTransition(type, lead.status, next)) {
     return fail(
       BizErrorCode.ParamError,
@@ -39,10 +42,22 @@ export async function POST(request: Request, ctx: { params: Promise<{ id: string
     );
   }
 
-  const updated = await prisma.lead.update({
-    where: { id },
-    data: { status: next, updatedById: user.id },
-    select: { id: true, type: true, status: true, updatedAt: true },
+  const updated = await prisma.$transaction(async (tx) => {
+    const row = await tx.lead.update({
+      where: { id },
+      data: { status: next, updatedById: user.id },
+      select: { id: true, type: true, status: true, updatedAt: true },
+    });
+    // lead 为事务外查询的原始记录，fromStatus 取流转前状态
+    await tx.leadStatusLog.create({
+      data: {
+        leadId: id,
+        fromStatus: lead.status,
+        toStatus: next,
+        createdById: user.id,
+      },
+    });
+    return row;
   });
   return ok(updated, "状态已更新");
 }

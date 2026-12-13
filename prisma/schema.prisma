@@ -25,6 +25,7 @@ model User {
   createdLeads             Lead[]          @relation("LeadCreatedBy")
   updatedLeads             Lead[]          @relation("LeadUpdatedBy")
   leadFollowUps            LeadFollowUp[]
+  leadStatusLogs           LeadStatusLog[]
   createdCustomers         Customer[]      @relation("CustomerCreatedBy")
   updatedCustomers         Customer[]      @relation("CustomerUpdatedBy")
   createdProducts          Product[]       @relation("ProductCreatedBy")
@@ -82,6 +83,7 @@ model Lead {
   createdBy    User            @relation("LeadCreatedBy", fields: [createdById], references: [id])
   updatedBy    User            @relation("LeadUpdatedBy", fields: [updatedById], references: [id])
   followUps    LeadFollowUp[]
+  statusLogs   LeadStatusLog[]
   leadProducts LeadProduct[]
   sourceProduct Product?       @relation("ProductSourceLead")
 
@@ -147,6 +149,22 @@ model Product {
   @@index([characterName])
   @@index([accountNo])
   @@map("products")
+}
+
+/// 线索状态流转日志（线索详情「日志」数据源：状态变更 + 跟进记录合并展示）。
+model LeadStatusLog {
+  id          String   @id @default(uuid()) @db.Char(36)
+  leadId      String   @map("lead_id") @db.Char(36)
+  fromStatus  String?  @map("from_status") @db.VarChar(30)
+  toStatus    String   @map("to_status") @db.VarChar(30)
+  createdById String   @map("created_by") @db.Char(36)
+  createdAt   DateTime @map("created_at") @default(now()) @db.DateTime(3)
+
+  lead      Lead @relation(fields: [leadId], references: [id])
+  createdBy User @relation(fields: [createdById], references: [id])
+
+  @@index([leadId, createdAt(sort: Desc)])
+  @@map("lead_status_logs")
 }
 
 /// 商品图片元数据（文件在腾讯云 COS，库存 object_key）。

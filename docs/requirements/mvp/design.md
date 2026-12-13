@@ -151,6 +151,19 @@ flowchart TD
 
 索引：`(product_id, sort_order)`。同商品封面唯一由事务内更新保证。
 
+#### `lead_status_logs`
+
+| 字段 | 类型 | 约束/说明 |
+|---|---|---|
+| id | uuid | PK |
+| lead_id | uuid | FK leads, NOT NULL |
+| from_status | varchar(30) | 可空（空表示线索创建） |
+| to_status | varchar(30) | NOT NULL |
+| created_by | uuid | FK users |
+| created_at | datetime(3) | NOT NULL |
+
+索引：`(lead_id, created_at DESC)`。线索创建与每次状态流转在事务内写入；线索详情「日志」将状态变更与跟进记录按时间合并展示。
+
 #### `lead_products`
 
 | 字段 | 类型 | 约束/说明 |
@@ -468,3 +481,4 @@ flowchart TD
 | V1.0 | 2026-12-12 | Codex | 根据已确认 MVP 范围形成初始技术设计 |
 | V1.1 | 2026-12-12 | Claude | 数据库由 PostgreSQL 调整为 MySQL 8；商品图片存储由本地卷调整为腾讯云 COS 预签名直传（方案参考 car 项目） |
 | V1.2 | 2026-12-12 | Claude | 确认图片方案：预签名直传；存储桶与 erp/car 共用 mengu-1251481375，以 COS_BASE_PATH=163crm/ 前缀隔离，落实配置默认值 |
+| V1.3 | 2026-12-13 | Claude | 新增 lead_status_logs 状态流转日志表；线索详情改版为展示/功能隔离四段式（信息/相关商品/跟进记录/日志）；线索创建支持携带 next_follow_up_at |

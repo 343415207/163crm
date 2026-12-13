@@ -7,14 +7,12 @@ import {
   App,
   Button,
   Card,
-  Col,
   DatePicker,
   Descriptions,
   Form,
   Input,
   List,
   Modal,
-  Row,
   Select,
   Space,
   Tag,
@@ -45,6 +43,7 @@ import {
 } from "@/lib/schemas/lead-product";
 import { LeadTypeTag, LeadStatusTag, RecommendationStatusTag } from "@/lib/ui/status-tags";
 import { PRODUCT_STATUS_LABELS } from "@/lib/products/status";
+import { palette as c } from "@/lib/ui/tokens";
 
 interface LeadDetail {
   id: string;
@@ -58,6 +57,14 @@ interface LeadDetail {
   updatedAt: string;
   customer: { id: string; name: string; phone: string | null; wechat: string | null };
   owner: { id: string; displayName: string } | null;
+  sourceProduct: { id: string; name: string; status: string } | null;
+  statusLogs: Array<{
+    id: string;
+    fromStatus: string | null;
+    toStatus: string;
+    createdAt: string;
+    createdBy: { displayName: string } | null;
+  }>;
 }
 
 interface FollowUpRow {
@@ -87,7 +94,7 @@ export default function LeadDetailPage() {
   const [lead, setLead] = useState<LeadDetail | null>(null);
   const [followUps, setFollowUps] = useState<FollowUpRow[]>([]);
   const [recommendations, setRecommendations] = useState<RecommendationRow[]>([]);
-  const [sourceProduct, setSourceProduct] = useState<{ id: string; name: string; status: string } | null>(null);
+  const [fuOpen, setFuOpen] = useState(false);
   const [fuForm] = Form.useForm();
   const [productPickerOpen, setProductPickerOpen] = useState(false);
   const [products, setProducts] = useState<{ value: string; label: string }[]>([]);
@@ -95,11 +102,8 @@ export default function LeadDetailPage() {
 
   const load = useCallback(async () => {
     const id = params.id;
-    const detail = await apiGet<LeadDetail & { sourceProduct: { id: string; name: string; status: string } | null }>(
-      `/api/v1/leads/${id}`,
-    );
+    const detail = await apiGet<LeadDetail>(`/api/v1/leads/${id}`);
     setLead(detail);
-    setSourceProduct(detail.sourceProduct ?? null);
     const fus = await apiGet<{ items: FollowUpRow[] }>(`/api/v1/leads/${id}/follow-ups`);
     setFollowUps(fus.items);
     if (detail.type === "PURCHASE") {
@@ -138,6 +142,7 @@ export default function LeadDetailPage() {
         nextFollowUpAt: v.nextFollowUpAt ? v.nextFollowUpAt.toISOString() : null,
       });
       message.success("跟进已记录");
+      setFuOpen(false);
       fuForm.resetFields();
       load();
     } catch (e) {
@@ -157,37 +162,77 @@ export default function LeadDetailPage() {
     );
   }
 
-  async function addRecommendation() {
+  async function confirmPickProduct() {
     const v = await pickerForm.validateFields();
     try {
-      await apiPost(`/api/v1/leads/${params.id}/products`, { productId: v.productId });
-      message.success("已加入推荐");
+      if (lead?.type === "PURCHASE") {
+        await apiPost(`/api/v1/leads/${params.id}/products`, { productId: v.productId });
+        message.success("已加入推荐");
+      } else {
+        await apiPut(`/api/v1/leads/${params.id}/source-product`, { productId: v.productId });
+        message.success("来源商品已设置");
+      }
       setProductPickerOpen(false);
       pickerForm.resetFields();
       load();
     } catch (e) {
-      message.error(e instanceof ApiError ? e.message : "添加失败");
-    }
-  }
-
-  async function confirmSetSourceProduct() {
-    const v = await pickerForm.validateFields();
-    try {
-      await apiPut(`/api/v1/leads/${params.id}/source-product`, { productId: v.productId });
-      message.success("来源商品已设置");
-      setProductPickerOpen(false);
-      pickerForm.resetFields();
-      load();
-    } catch (e) {
-      message.error(e instanceof ApiError ? e.message : "设置失败");
+      message.error(e instanceof ApiError ? e.message : "操作失败");
     }
   }
 
   if (!lead) return null;
 
+  const isPurchase = lead.type === "PURCHASE";
+
+  // 日志流：状态变更 + 跟进记录按时间倒序合并
+  const logItems = [
+    ...lead.statusLogs.map((s) => ({
+      kind: "status" as const,
+      time: new Date(s.createdAt).getTime(),
+      node: (
+        <div key={s.id}>
+          <span style={{ color: c.cinnabar, fontWeight: 600 }}>
+            {s.fromStatus
+              ? `状态流转：${STATUS_LABELS[s.fromStatus] ?? s.fromStatus} → ${STATUS_LABELS[s.toStatus] ?? s.toStatus}`
+              : `线索创建（${STATUS_LABELS[s.toStatus] ?? s.toStatus}）`}
+          </span>
+          <span style={{ color: c.ink3, fontSize: 12, marginLeft: 10 }}>
+            {fmtTime(s.createdAt)} · {s.createdBy?.displayName ?? "—"}
+          </span>
+        </div>
+      ),
+    })),
+    ...followUps.map((f) => ({
+      kind: "follow" as const,
+      time: new Date(f.createdAt).getTime(),
+      node: (
+        <div key={f.id}>
+          <span>
+            <Tag style={{ fontSize: 12 }}>
+              {CONTACT_TYPE_LABELS[f.contactType as keyof typeof CONTACT_TYPE_LABELS] ?? f.contactType}
+            </Tag>
+            {f.content.length > 40 ? `${f.content.slice(0, 40)}…` : f.content}
+          </span>
+          <span style={{ color: c.ink3, fontSize: 12, marginLeft: 10 }}>
+            {fmtTime(f.createdAt)} · {f.createdByName}
+          </span>
+        </div>
+      ),
+    })),
+  ].sort((a, b) => b.time - a.time);
+
   return (
-    <div>
-      <Space style={{ marginBottom: 12 }} wrap>
+    <div style={{ maxWidth: 960 }}>
+      {/* 页头：标题 + 状态 + 功能操作（展示与功能隔离） */}
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          gap: 10,
+          marginBottom: 18,
+          flexWrap: "wrap",
+        }}
+      >
         <Link href="/leads">
           <Button icon={<ArrowLeftOutlined />}>返回</Button>
         </Link>
@@ -196,6 +241,7 @@ export default function LeadDetailPage() {
         </Typography.Title>
         <LeadTypeTag type={lead.type} />
         <LeadStatusTag status={lead.status} labels={STATUS_LABELS} />
+        <span style={{ flex: 1 }} />
         {nextStatuses.length > 0 && (
           <Select
             placeholder="流转状态…"
@@ -205,202 +251,217 @@ export default function LeadDetailPage() {
             options={nextStatuses.map((s) => ({ value: s, label: STATUS_LABELS[s] }))}
           />
         )}
-      </Space>
+        <Button
+          icon={<PlusOutlined />}
+          onClick={() => {
+            searchProducts("");
+            setProductPickerOpen(true);
+          }}
+        >
+          {isPurchase ? "推荐商品" : "设置来源商品"}
+        </Button>
+        <Button type="primary" icon={<PlusOutlined />} onClick={() => setFuOpen(true)}>
+          记录跟进
+        </Button>
+      </div>
 
-      <Row gutter={[16, 16]}>
-        <Col xs={24} lg={14}>
-          <Card title="线索信息" size="small" style={{ marginBottom: 16 }}>
-            <Descriptions column={{ xs: 1, sm: 2 }} size="small">
-              <Descriptions.Item label="客户">
-                <Link href={`/customers/${lead.customer.id}`}>{lead.customer.name}</Link>
-              </Descriptions.Item>
-              <Descriptions.Item label="客户联系方式">
-                {lead.customer.phone ?? lead.customer.wechat ?? "—"}
-              </Descriptions.Item>
-              <Descriptions.Item label="负责人">{lead.owner?.displayName ?? "—"}</Descriptions.Item>
-              <Descriptions.Item label="下次跟进">
-                {lead.nextFollowUpAt ? (
-                  <span style={{ color: "#B03A2E" }}>{fmtTime(lead.nextFollowUpAt)}</span>
-                ) : (
-                  "—"
-                )}
-              </Descriptions.Item>
-              {lead.type === "PURCHASE" && (
-                <Descriptions.Item label="购买意向" span={2}>
-                  {lead.purchaseIntention ?? "—"}
-                </Descriptions.Item>
-              )}
-              <Descriptions.Item label="备注" span={2}>
-                {lead.remark ?? "—"}
-              </Descriptions.Item>
-            </Descriptions>
-          </Card>
-
-          <Card
-            title={lead.type === "PURCHASE" ? "推荐商品" : "来源商品"}
-            size="small"
-            style={{ marginBottom: 16 }}
-            extra={
-              lead.type === "PURCHASE" ? (
-                <Button
-                  size="small"
-                  icon={<PlusOutlined />}
-                  onClick={() => {
-                    searchProducts("");
-                    setProductPickerOpen(true);
-                  }}
-                >
-                  添加推荐
-                </Button>
-              ) : sourceProduct ? (
-                <Button
-                  size="small"
-                  danger
-                  onClick={async () => {
-                    await apiDelete(`/api/v1/leads/${params.id}/source-product`);
-                    message.success("已解除");
-                    load();
-                  }}
-                >
-                  解除关联
-                </Button>
+      <div style={{ display: "grid", gap: 16 }}>
+        {/* 一、线索信息 */}
+        <Card title="线索信息" size="small">
+          <Descriptions column={{ xs: 1, sm: 2, md: 3 }} size="small">
+            <Descriptions.Item label="客户">
+              <Link href={`/customers/${lead.customer.id}`}>{lead.customer.name}</Link>
+            </Descriptions.Item>
+            <Descriptions.Item label="联系方式">
+              {lead.customer.phone ?? lead.customer.wechat ?? "—"}
+            </Descriptions.Item>
+            <Descriptions.Item label="负责人">{lead.owner?.displayName ?? "—"}</Descriptions.Item>
+            <Descriptions.Item label="下次跟进">
+              {lead.nextFollowUpAt ? (
+                <span style={{ color: c.cinnabar }}>{fmtTime(lead.nextFollowUpAt)}</span>
               ) : (
-                <Button
-                  size="small"
-                  icon={<PlusOutlined />}
-                  onClick={() => {
-                    searchProducts("");
-                    setProductPickerOpen(true);
-                  }}
+                "—"
+              )}
+            </Descriptions.Item>
+            <Descriptions.Item label="创建时间">{fmtTime(lead.createdAt)}</Descriptions.Item>
+            <Descriptions.Item label="最近更新">{fmtTime(lead.updatedAt)}</Descriptions.Item>
+            {isPurchase && (
+              <Descriptions.Item label="购买意向" span={3}>
+                {lead.purchaseIntention ?? "—"}
+              </Descriptions.Item>
+            )}
+            <Descriptions.Item label="备注" span={3}>
+              {lead.remark ?? "—"}
+            </Descriptions.Item>
+          </Descriptions>
+        </Card>
+
+        {/* 二、相关商品 */}
+        <Card
+          title={isPurchase ? `相关商品 · 推荐（${recommendations.length}）` : "相关商品 · 来源"}
+          size="small"
+        >
+          {isPurchase ? (
+            <List
+              size="small"
+              dataSource={recommendations}
+              locale={{ emptyText: "暂无推荐商品，点右上「推荐商品」添加" }}
+              renderItem={(r) => (
+                <List.Item
+                  actions={[
+                    <Select
+                      key="s"
+                      size="small"
+                      variant="borderless"
+                      value={r.status}
+                      onChange={async (status) => {
+                        await apiPatch(`/api/v1/leads/${params.id}/products/${r.productId}`, { status });
+                        load();
+                      }}
+                      options={LEAD_PRODUCT_STATUSES.map((s) => ({ value: s, label: LEAD_PRODUCT_STATUS_LABELS[s] }))}
+                      style={{ width: 110 }}
+                    />,
+                    <a
+                      key="d"
+                      style={{ color: c.cinnabar }}
+                      onClick={async () => {
+                        await apiDelete(`/api/v1/leads/${params.id}/products/${r.productId}`);
+                        message.success("已移除");
+                        load();
+                      }}
+                    >
+                      移除
+                    </a>,
+                  ]}
                 >
-                  设置来源商品
-                </Button>
-              )
-            }
-          >
-            {lead.type === "PURCHASE" ? (
-              <List
-                size="small"
-                dataSource={recommendations}
-                locale={{ emptyText: "暂无推荐商品" }}
-                renderItem={(r) => (
-                  <List.Item
-                    actions={[
-                      <Select
-                        key="s"
-                        size="small"
-                        variant="borderless"
-                        value={r.status}
-                        onChange={async (status) => {
-                          await apiPatch(`/api/v1/leads/${params.id}/products/${r.productId}`, { status });
-                          load();
-                        }}
-                        options={LEAD_PRODUCT_STATUSES.map((s) => ({ value: s, label: LEAD_PRODUCT_STATUS_LABELS[s] }))}
-                        style={{ width: 110 }}
-                      />,
-                      <a
-                        key="d"
-                        style={{ color: "#B03A2E" }}
-                        onClick={async () => {
-                          await apiDelete(`/api/v1/leads/${params.id}/products/${r.productId}`);
-                          message.success("已移除");
-                          load();
+                  <Space wrap>
+                    <Link href={`/products/${r.productId}`}>{r.product.name}</Link>
+                    <Tag>{r.product.server ?? "—"}</Tag>
+                    {r.product.sellingPrice && <Tag color="gold">¥{r.product.sellingPrice}</Tag>}
+                    <RecommendationStatusTag status={r.status} labels={LEAD_PRODUCT_STATUS_LABELS} />
+                    {r.feedback && <Typography.Text type="secondary">{r.feedback}</Typography.Text>}
+                  </Space>
+                </List.Item>
+              )}
+            />
+          ) : lead.sourceProduct ? (
+            <Space>
+              <Link href={`/products/${lead.sourceProduct.id}`}>{lead.sourceProduct.name}</Link>
+              <Tag color="gold">
+                {PRODUCT_STATUS_LABELS[lead.sourceProduct.status as keyof typeof PRODUCT_STATUS_LABELS] ??
+                  lead.sourceProduct.status}
+              </Tag>
+              <a
+                style={{ color: c.cinnabar }}
+                onClick={async () => {
+                  await apiDelete(`/api/v1/leads/${params.id}/source-product`);
+                  message.success("已解除");
+                  load();
+                }}
+              >
+                解除关联
+              </a>
+            </Space>
+          ) : (
+            <Typography.Text type="secondary">
+              尚未关联来源商品，点右上「设置来源商品」
+            </Typography.Text>
+          )}
+        </Card>
+
+        {/* 三、跟进记录列表 */}
+        <Card title={`跟进记录（${followUps.length}）`} size="small">
+          {followUps.length === 0 ? (
+            <Typography.Text type="secondary">暂无跟进记录，点右上「记录跟进」</Typography.Text>
+          ) : (
+            followUps.map((f) => (
+              <div
+                key={f.id}
+                style={{
+                  padding: "10px 2px",
+                  borderBottom: `1px solid ${c.rowLine}`,
+                }}
+              >
+                <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
+                  <Space>
+                    <Tag>{CONTACT_TYPE_LABELS[f.contactType as keyof typeof CONTACT_TYPE_LABELS] ?? f.contactType}</Tag>
+                    {f.customerFeedback && (
+                      <Tag
+                        style={{
+                          color: c.jade,
+                          borderColor: `${c.jade}66`,
+                          background: `${c.jade}12`,
+                          borderRadius: 999,
                         }}
                       >
-                        移除
-                      </a>,
-                    ]}
-                  >
-                    <Space wrap>
-                      <Link href={`/products/${r.productId}`}>{r.product.name}</Link>
-                      <Tag>{r.product.server ?? "—"}</Tag>
-                      {r.product.sellingPrice && <Tag color="gold">¥{r.product.sellingPrice}</Tag>}
-                      <RecommendationStatusTag status={r.status} labels={LEAD_PRODUCT_STATUS_LABELS} />
-                      {r.feedback && <Typography.Text type="secondary">{r.feedback}</Typography.Text>}
-                    </Space>
-                  </List.Item>
-                )}
-              />
-            ) : sourceProduct ? (
-              <Space>
-                <Link href={`/products/${sourceProduct.id}`}>{sourceProduct.name}</Link>
-                <Tag color="gold">{PRODUCT_STATUS_LABELS[sourceProduct.status as keyof typeof PRODUCT_STATUS_LABELS] ?? sourceProduct.status}</Tag>
-              </Space>
-            ) : (
-              <Typography.Text type="secondary">尚未关联来源商品</Typography.Text>
-            )}
-          </Card>
-
-          <Card title="记录跟进" size="small">
-            <Form form={fuForm} layout="vertical">
-              <Space wrap>
-                <Form.Item name="contactType" initialValue="WECHAT" noStyle>
-                  <Select
-                    style={{ width: 100 }}
-                    options={CONTACT_TYPES.map((c) => ({ value: c, label: CONTACT_TYPE_LABELS[c] }))}
-                  />
-                </Form.Item>
-                <Form.Item name="nextFollowUpAt" noStyle>
-                  <DatePicker
-                    showTime
-                    placeholder="下次跟进时间（可清空）"
-                    style={{ width: 210 }}
-                  />
-                </Form.Item>
-              </Space>
-              <Form.Item
-                name="content"
-                rules={[{ required: true, message: "请输入沟通内容" }]}
-                style={{ marginTop: 12, marginBottom: 8 }}
-              >
-                <Input.TextArea rows={2} placeholder="本次沟通内容" />
-              </Form.Item>
-              <Form.Item name="customerFeedback" style={{ marginBottom: 8 }}>
-                <Input placeholder="客户反馈（可选）" />
-              </Form.Item>
-              <Button type="primary" onClick={addFollowUp}>
-                记录跟进
-              </Button>
-            </Form>
-          </Card>
-        </Col>
-
-        <Col xs={24} lg={10}>
-          <Card title={`跟进时间线（${followUps.length}）`} size="small">
-            <Timeline
-              items={followUps.map((f) => ({
-                color: "#C9A227",
-                children: (
-                  <div key={f.id}>
-                    <Space wrap>
-                      <Tag>{CONTACT_TYPE_LABELS[f.contactType as keyof typeof CONTACT_TYPE_LABELS] ?? f.contactType}</Tag>
-                      <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                        {fmtTime(f.createdAt)} · {f.createdByName}
-                      </Typography.Text>
-                    </Space>
-                    <div style={{ margin: "4px 0" }}>{f.content}</div>
-                    {f.customerFeedback && (
-                      <Typography.Text type="secondary" style={{ fontSize: 12 }}>
                         反馈：{f.customerFeedback}
-                      </Typography.Text>
+                      </Tag>
                     )}
-                    {f.nextFollowUpAt && (
-                      <div style={{ fontSize: 12, color: "#B03A2E" }}>
-                        约定下次：{fmtTime(f.nextFollowUpAt)}
-                      </div>
-                    )}
+                  </Space>
+                  <span style={{ color: c.ink3, fontSize: 12 }} className="num">
+                    {fmtTime(f.createdAt)} · {f.createdByName}
+                  </span>
+                </div>
+                <div style={{ marginTop: 4 }}>{f.content}</div>
+                {f.nextFollowUpAt && (
+                  <div style={{ fontSize: 12, color: c.cinnabar, marginTop: 2 }}>
+                    约定下次：{fmtTime(f.nextFollowUpAt)}
                   </div>
-                ),
-              }))}
-            />
-          </Card>
-        </Col>
-      </Row>
+                )}
+              </div>
+            ))
+          )}
+        </Card>
 
+        {/* 四、线索日志（状态变更 + 跟进记录合并流） */}
+        <Card title="线索日志" size="small">
+          <Timeline
+            items={logItems.map((it) => ({
+              color: it.kind === "status" ? c.cinnabar : c.gold,
+              children: it.node,
+            }))}
+          />
+        </Card>
+      </div>
+
+      {/* 功能弹窗：记录跟进 */}
       <Modal
-        title={lead.type === "PURCHASE" ? "添加推荐商品" : "设置来源商品"}
+        title="记录跟进"
+        open={fuOpen}
+        onOk={addFollowUp}
+        onCancel={() => setFuOpen(false)}
+        destroyOnClose
+      >
+        <Form form={fuForm} layout="vertical" style={{ marginTop: 16 }}>
+          <Space wrap>
+            <Form.Item name="contactType" initialValue="WECHAT" label="沟通方式">
+              <Select
+                style={{ width: 110 }}
+                options={CONTACT_TYPES.map((ct) => ({ value: ct, label: CONTACT_TYPE_LABELS[ct] }))}
+              />
+            </Form.Item>
+            <Form.Item name="nextFollowUpAt" label="下次跟进时间">
+              <DatePicker showTime style={{ width: 210 }} placeholder="可清空" />
+            </Form.Item>
+          </Space>
+          <Form.Item
+            name="content"
+            label="沟通内容"
+            rules={[{ required: true, message: "请输入沟通内容" }]}
+          >
+            <Input.TextArea rows={3} placeholder="本次沟通了什么" />
+          </Form.Item>
+          <Form.Item name="customerFeedback" label="客户反馈">
+            <Input placeholder="客户怎么说（选填）" />
+          </Form.Item>
+        </Form>
+      </Modal>
+
+      {/* 功能弹窗：推荐/来源商品 */}
+      <Modal
+        title={isPurchase ? "添加推荐商品" : "设置来源商品"}
         open={productPickerOpen}
-        onOk={lead.type === "PURCHASE" ? addRecommendation : confirmSetSourceProduct}
+        onOk={confirmPickProduct}
         onCancel={() => setProductPickerOpen(false)}
         destroyOnClose
       >
