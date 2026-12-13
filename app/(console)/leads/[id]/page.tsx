@@ -206,16 +206,25 @@ export default function LeadDetailPage() {
       kind: "follow" as const,
       time: new Date(f.createdAt).getTime(),
       node: (
-        <div key={f.id}>
-          <span>
-            <Tag style={{ fontSize: 12 }}>
-              {CONTACT_TYPE_LABELS[f.contactType as keyof typeof CONTACT_TYPE_LABELS] ?? f.contactType}
-            </Tag>
-            {f.content.length > 40 ? `${f.content.slice(0, 40)}…` : f.content}
-          </span>
-          <span style={{ color: c.ink3, fontSize: 12, marginLeft: 10 }}>
-            {fmtTime(f.createdAt)} · {f.createdByName}
-          </span>
+        <div key={f.id} style={{ paddingBottom: 2 }}>
+          <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
+            <Tag>{CONTACT_TYPE_LABELS[f.contactType as keyof typeof CONTACT_TYPE_LABELS] ?? f.contactType}</Tag>
+            <span style={{ color: c.ink3, fontSize: 12 }} className="num">
+              {fmtTime(f.createdAt)} · {f.createdByName}
+            </span>
+          </div>
+          <div style={{ marginTop: 4 }}>{f.content}</div>
+          {f.customerFeedback && (
+            <div style={{ fontSize: 12, marginTop: 2 }}>
+              <span style={{ color: c.jade }}>客户反馈：</span>
+              <span style={{ color: c.ink2 }}>{f.customerFeedback}</span>
+            </div>
+          )}
+          {f.nextFollowUpAt && (
+            <div style={{ fontSize: 12, color: c.cinnabar, marginTop: 2 }}>
+              约定下次：{fmtTime(f.nextFollowUpAt)}
+            </div>
+          )}
         </div>
       ),
     })),
@@ -351,52 +360,8 @@ export default function LeadDetailPage() {
           )}
         </Card>
 
-        {/* 三、跟进记录列表 */}
-        <Card title={`跟进记录（${followUps.length}）`} size="small">
-          {followUps.length === 0 ? (
-            <Typography.Text type="secondary">暂无跟进记录，点右上「记录跟进」</Typography.Text>
-          ) : (
-            followUps.map((f) => (
-              <div
-                key={f.id}
-                style={{
-                  padding: "10px 2px",
-                  borderBottom: `1px solid ${c.rowLine}`,
-                }}
-              >
-                <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
-                  <Space>
-                    <Tag>{CONTACT_TYPE_LABELS[f.contactType as keyof typeof CONTACT_TYPE_LABELS] ?? f.contactType}</Tag>
-                    {f.customerFeedback && (
-                      <Tag
-                        style={{
-                          color: c.jade,
-                          borderColor: `${c.jade}66`,
-                          background: `${c.jade}12`,
-                          borderRadius: 999,
-                        }}
-                      >
-                        反馈：{f.customerFeedback}
-                      </Tag>
-                    )}
-                  </Space>
-                  <span style={{ color: c.ink3, fontSize: 12 }} className="num">
-                    {fmtTime(f.createdAt)} · {f.createdByName}
-                  </span>
-                </div>
-                <div style={{ marginTop: 4 }}>{f.content}</div>
-                {f.nextFollowUpAt && (
-                  <div style={{ fontSize: 12, color: c.cinnabar, marginTop: 2 }}>
-                    约定下次：{fmtTime(f.nextFollowUpAt)}
-                  </div>
-                )}
-              </div>
-            ))
-          )}
-        </Card>
-
-        {/* 四、线索日志（状态变更 + 跟进记录合并流） */}
-        <Card title="线索日志" size="small">
+        {/* 三、线索日志（状态变更 + 跟进记录合并流） */}
+        <Card title={`线索日志（${logItems.length}）`} size="small">
           <Timeline
             items={logItems.map((it) => ({
               color: it.kind === "status" ? c.cinnabar : c.gold,
