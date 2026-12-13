@@ -9,6 +9,7 @@ import {
   Form,
   Input,
   Modal,
+  Radio,
   Select,
   Space,
   Table,
@@ -108,7 +109,23 @@ export default function LeadsPage() {
   async function submit() {
     const v = await form.validateFields();
     try {
-      await apiPost("/api/v1/leads", { ...v, status: "NEW" });
+      // 默认新建客户 + 线索一并录入；回头客模式下直接选用已有客户
+      let customerId = v.customerId;
+      if (v.customerMode === "new") {
+        const customer = await apiPost<{ id: string }>("/api/v1/customers", {
+          name: v.customerName,
+          phone: v.phone || undefined,
+          wechat: v.wechat || undefined,
+        });
+        customerId = customer.id;
+      }
+      await apiPost("/api/v1/leads", {
+        customerId,
+        type: v.type,
+        title: v.title,
+        purchaseIntention: v.purchaseIntention,
+        status: "NEW",
+      });
       message.success("线索已创建");
       setModalOpen(false);
       form.resetFields();
@@ -207,16 +224,59 @@ export default function LeadsPage() {
       />
 
       <Modal title="新增线索" open={modalOpen} onOk={submit} onCancel={() => setModalOpen(false)} destroyOnClose>
-        <Form form={form} layout="vertical" style={{ marginTop: 16 }}>
-          <Form.Item name="customerId" label="客户" rules={[{ required: true, message: "请选择客户" }]}>
-            <Select
-              showSearch
-              filterOption={false}
-              placeholder="搜索客户姓名/手机号"
-              onSearch={searchCustomers}
-              options={customers}
-              notFoundContent="输入关键词搜索"
+        <Form
+          form={form}
+          layout="vertical"
+          style={{ marginTop: 16 }}
+          initialValues={{ customerMode: "new" }}
+        >
+          <Form.Item name="customerMode" label="客户">
+            <Radio.Group
+              optionType="button"
+              buttonStyle="solid"
+              options={[
+                { value: "new", label: "新客户" },
+                { value: "existing", label: "回头客" },
+              ]}
             />
+          </Form.Item>
+          <Form.Item noStyle shouldUpdate={(a, b) => a.customerMode !== b.customerMode}>
+            {({ getFieldValue }) =>
+              getFieldValue("customerMode") === "existing" ? (
+                <Form.Item
+                  name="customerId"
+                  label="选择已有客户"
+                  rules={[{ required: true, message: "请选择客户" }]}
+                >
+                  <Select
+                    showSearch
+                    filterOption={false}
+                    placeholder="搜索客户姓名/手机号"
+                    onSearch={searchCustomers}
+                    options={customers}
+                    notFoundContent="输入关键词搜索"
+                  />
+                </Form.Item>
+              ) : (
+                <>
+                  <Form.Item
+                    name="customerName"
+                    label="客户姓名/昵称"
+                    rules={[{ required: true, message: "请输入客户姓名" }]}
+                  >
+                    <Input placeholder="客户姓名或昵称" />
+                  </Form.Item>
+                  <Space size={12} wrap>
+                    <Form.Item name="phone" label="手机号">
+                      <Input placeholder="手机号（选填）" style={{ width: 160 }} />
+                    </Form.Item>
+                    <Form.Item name="wechat" label="微信号">
+                      <Input placeholder="微信号（选填）" style={{ width: 160 }} />
+                    </Form.Item>
+                  </Space>
+                </>
+              )
+            }
           </Form.Item>
           <Form.Item name="type" label="类型" rules={[{ required: true }]}>
             <Select
