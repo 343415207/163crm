@@ -7,9 +7,15 @@ import {
   App,
   Button,
   Card,
+  Col,
   Descriptions,
+  Form,
   Image,
+  Input,
+  InputNumber,
+  Modal,
   Popconfirm,
+  Row,
   Select,
   Space,
   Spin,
@@ -69,6 +75,8 @@ export default function ProductDetailPage() {
   const { message } = App.useApp();
   const [data, setData] = useState<ProductDetail | null>(null);
   const [uploading, setUploading] = useState(false);
+  const [editOpen, setEditOpen] = useState(false);
+  const [editForm] = Form.useForm();
 
   const load = useCallback(async () => {
     setData(await apiGet<ProductDetail>(`/api/v1/products/${params.id}`));
@@ -132,9 +140,48 @@ export default function ProductDetailPage() {
     load();
   }
 
+  function openEdit() {
+    editForm.setFieldsValue({
+      name: data!.name,
+      server: data!.server ?? "",
+      school: data!.school ?? "",
+      level: data!.level ?? undefined,
+      characterName: data!.characterName ?? "",
+      accountNo: data!.accountNo ?? "",
+      sellingPrice: data!.sellingPrice != null ? Number(data!.sellingPrice) : undefined,
+      dealPrice: data!.dealPrice != null ? Number(data!.dealPrice) : undefined,
+      remark: data!.remark ?? "",
+    });
+    setEditOpen(true);
+  }
+
+  async function submitEdit() {
+    const v = await editForm.validateFields();
+    try {
+      await apiPatch(`/api/v1/products/${params.id}`, {
+        ...v,
+        sellingPrice: v.sellingPrice ?? null,
+        dealPrice: v.dealPrice ?? null,
+      });
+      message.success("商品信息已更新");
+      setEditOpen(false);
+      load();
+    } catch (e) {
+      message.error(e instanceof ApiError ? e.message : "更新失败");
+    }
+  }
+
   return (
     <div>
-      <Space style={{ marginBottom: 12 }} wrap>
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          gap: 10,
+          marginBottom: 16,
+          flexWrap: "wrap",
+        }}
+      >
         <Link href="/products">
           <Button icon={<ArrowLeftOutlined />}>返回</Button>
         </Link>
@@ -142,6 +189,8 @@ export default function ProductDetailPage() {
           {data.name}
         </Typography.Title>
         <ProductStatusTag status={data.status} labels={PRODUCT_STATUS_LABELS} />
+        <span style={{ flex: 1 }} />
+        <Button onClick={openEdit}>编辑</Button>
         {nextStatuses.length > 0 && (
           <Select
             placeholder="流转状态…"
@@ -151,7 +200,7 @@ export default function ProductDetailPage() {
             options={nextStatuses.map((s) => ({ value: s, label: PRODUCT_STATUS_LABELS[s] }))}
           />
         )}
-      </Space>
+      </div>
 
       <Card title="账号资料" size="small" style={{ marginBottom: 16 }}>
         <Descriptions column={{ xs: 1, sm: 2, md: 4 }} size="small">
@@ -269,6 +318,64 @@ export default function ProductDetailPage() {
           </div>
         )}
       </Card>
+
+      {/* 编辑商品信息 */}
+      <Modal
+        title="编辑商品"
+        open={editOpen}
+        onOk={submitEdit}
+        onCancel={() => setEditOpen(false)}
+        destroyOnClose
+        width={640}
+      >
+        <Form form={editForm} layout="vertical" style={{ marginTop: 16 }}>
+          <Form.Item name="name" label="商品名称" rules={[{ required: true, message: "请输入名称" }]}>
+            <Input placeholder="如：175化生寺满修号" />
+          </Form.Item>
+          <Row gutter={12}>
+            <Col span={10}>
+              <Form.Item name="server" label="服务器">
+                <Input placeholder="紫禁城" />
+              </Form.Item>
+            </Col>
+            <Col span={8}>
+              <Form.Item name="school" label="门派">
+                <Input placeholder="化生寺" />
+              </Form.Item>
+            </Col>
+            <Col span={6}>
+              <Form.Item name="level" label="等级">
+                <InputNumber min={1} max={999} placeholder="175" style={{ width: "100%" }} />
+              </Form.Item>
+            </Col>
+            <Col span={12}>
+              <Form.Item name="characterName" label="角色名称">
+                <Input placeholder="角色名" />
+              </Form.Item>
+            </Col>
+            <Col span={6}>
+              <Form.Item name="sellingPrice" label="期望售价">
+                <InputNumber min={0} precision={2} placeholder="8800.00" style={{ width: "100%" }} />
+              </Form.Item>
+            </Col>
+            <Col span={6}>
+              <Form.Item name="dealPrice" label="成交价">
+                <InputNumber min={0} precision={2} placeholder="成交后填写" style={{ width: "100%" }} />
+              </Form.Item>
+            </Col>
+            <Col span={6}>
+              <Form.Item name="accountNo" label="账号编号">
+                <Input placeholder="编号" />
+              </Form.Item>
+            </Col>
+            <Col span={24}>
+              <Form.Item name="remark" label="备注">
+                <Input.TextArea rows={2} placeholder="装备、宝宝情况等" />
+              </Form.Item>
+            </Col>
+          </Row>
+        </Form>
+      </Modal>
     </div>
   );
 }
