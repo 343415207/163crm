@@ -37,3 +37,4 @@ backups/
 
 # prisma 生成的主库 client（构建时生成）
 generated/
+prisma/node_modules/
