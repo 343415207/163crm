@@ -3,6 +3,8 @@
 # 163CRM · Next.js standalone 多阶段构建
 FROM node:24-alpine AS base
 ENV NEXT_TELEMETRY_DISABLED=1
+# Prisma 引擎走 npmmirror 镜像下载（国内网络）
+ENV PRISMA_ENGINES_MIRROR=https://registry.npmmirror.com/-/binary/prisma
 
 FROM base AS deps
 WORKDIR /app
@@ -15,6 +17,8 @@ WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 ENV NODE_ENV=production
+# 生成 Prisma Client（npm ci 阶段无 schema，不会自动生成）
+RUN npx prisma generate
 RUN npm run build
 
 # 一次性迁移服务：compose 里 migrate 使用该阶段执行 prisma migrate deploy
