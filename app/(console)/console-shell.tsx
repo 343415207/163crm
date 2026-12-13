@@ -82,6 +82,10 @@ export function ConsoleShell({ user, space, role, spaces, children }: ShellProps
 
   const selected = items.find((i) => pathname.startsWith(i.key))?.key ?? "/workbench";
 
+  // 仅多空间用户或超管展示切换入口；下拉最多 8 个，更多走搜索页
+  const canSwitch = spaces.length > 1 || user.isSuperAdmin;
+  const quickSpaces = spaces.slice(0, 8);
+
   async function logout() {
     await apiPost("/api/v1/auth/logout");
     message.success("已退出");
@@ -167,15 +171,22 @@ export function ConsoleShell({ user, space, role, spaces, children }: ShellProps
               <MenuOutlined />
             </button>
           )}
-          {/* 当前空间 + 切换 */}
-          {(spaces.length > 1 || user.isSuperAdmin) && !isMobile ? (
+          {/* 当前空间 + 切换（单空间普通用户仅展示名称） */}
+          {canSwitch && !isMobile ? (
             <Dropdown
               menu={{
-                items: spaces.map((s) => ({
-                  key: s.id,
-                  label: `${s.name}${s.id === space.id ? " ✓" : ""}`,
-                })),
-                onClick: ({ key }) => key !== space.id && enterSpace(key),
+                items: [
+                  ...quickSpaces
+                    .filter((s) => s.id !== space.id)
+                    .map((s) => ({ key: s.id, label: s.name })),
+                  ...(spaces.length > quickSpaces.length || spaces.length > 1
+                    ? [{ key: "__all__", label: "全部空间…（可搜索）" }]
+                    : []),
+                ],
+                onClick: ({ key }) => {
+                  if (key === "__all__") router.push("/spaces");
+                  else enterSpace(key);
+                },
               }}
             >
               <span style={{ cursor: "pointer", fontSize: 13, display: "inline-flex", gap: 6, alignItems: "center" }}>
@@ -194,7 +205,7 @@ export function ConsoleShell({ user, space, role, spaces, children }: ShellProps
           <Dropdown
             menu={{
               items: [
-                ...(spaces.length > 1
+                ...(canSwitch
                   ? [
                       {
                         key: "switch",

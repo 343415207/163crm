@@ -7,12 +7,26 @@ import { initSpaceDatabase } from "@/lib/auth/bootstrap";
 export const dynamic = "force-dynamic";
 
 /**
- * GET /api/v1/spaces —— 我的空间列表（超管返回全部）
+ * GET /api/v1/spaces —— 我的空间列表（超管返回全部），带成员数
  */
 export async function GET() {
   const { user, error } = await requireUser();
   if (error) return error;
-  return ok({ items: await mySpaces(user.id, user.isSuperAdmin) });
+
+  const spaces = await mySpaces(user.id, user.isSuperAdmin);
+  const ids = spaces.map((s) => s.id);
+  const counts = ids.length
+    ? await master.spaceMember.groupBy({
+        by: ["spaceId"],
+        where: { spaceId: { in: ids } },
+        _count: { _all: true },
+      })
+    : [];
+  const countMap = new Map(counts.map((c) => [c.spaceId, c._count._all]));
+
+  return ok({
+    items: spaces.map((s) => ({ ...s, memberCount: countMap.get(s.id) ?? 0 })),
+  });
 }
 
 const CreateSpaceBody = z.object({
