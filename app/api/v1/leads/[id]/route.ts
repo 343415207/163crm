@@ -1,41 +1,72 @@
-import { prisma } from "@/lib/prisma";
 import { ok, fail, BizErrorCode } from "@/lib/api/http";
-import { requireUser } from "@/lib/auth/server";
+import { requireSpace, type SpaceGuarded } from "@/lib/auth/server";
 import { LeadUpdateBody } from "@/lib/schemas/lead";
+import { master } from "@/lib/db";
+import { userNamesByIds } from "@/lib/users-lookup";
+import type { PrismaClient } from "@prisma/client";
 
 export const dynamic = "force-dynamic";
 
-async function findLead(id: string) {
+async function findLead(prisma: PrismaClient, id: string) {
   return prisma.lead.findFirst({
     where: { id, deletedAt: null },
   });
 }
 
+/** 负责人须为该空间的启用成员（主库校验） */
+async function assertOwnerMember(g: SpaceGuarded & { error: null }, ownerId: string) {
+  const m = await master.spaceMember.findFirst({
+    where: {
+      spaceId: g.space.id,
+      userId: ownerId,
+      user: { status: "ACTIVE" },
+    },
+    select: { id: true },
+  });
+  return !!m;
+}
+
 /**
- * GET /api/v1/leads/{id} —— 详情（含客户、负责人、创建人）
+ * GET /api/v1/leads/{id} —— 详情（含客户、负责人、状态日志）
  */
 export async function GET(_request: Request, ctx: { params: Promise<{ id: string }> }) {
-  const { error } = await requireUser();
-  if (error) return error;
+  const g = await requireSpace();
+  if (g.error) return g.error;
+  const { prisma } = g;
 
   const { id } = await ctx.params;
-  const lead = await findLead(id);
+  const lead = await findLead(prisma, id);
   if (!lead) return fail(BizErrorCode.NotFound, "线索不存在");
 
   const detail = await prisma.lead.findUnique({
     where: { id },
     include: {
       customer: { select: { id: true, name: true, phone: true, wechat: true } },
-      owner: { select: { id: true, displayName: true } },
       sourceProduct: { select: { id: true, name: true, status: true } },
-      statusLogs: {
-        orderBy: { createdAt: "desc" },
-        include: { createdBy: { select: { displayName: true } } },
-      },
+      statusLogs: { orderBy: { createdAt: "desc" } },
       _count: { select: { followUps: true, leadProducts: true } },
     },
   });
-  return ok(detail);
+  if (!detail) return fail(BizErrorCode.NotFound, "线索不存在");
+
+  const nameMap = await userNamesByIds([
+    detail.ownerId,
+    ...detail.statusLogs.map((s) => s.createdById),
+  ]);
+
+  return ok({
+    ...detail,
+    owner: detail.ownerId
+      ? { id: detail.ownerId, displayName: nameMap.get(detail.ownerId) ?? null }
+      : null,
+    statusLogs: detail.statusLogs.map((s) => ({
+      id: s.id,
+      fromStatus: s.fromStatus,
+      toStatus: s.toStatus,
+      createdAt: s.createdAt,
+      createdBy: { displayName: s.createdById ? (nameMap.get(s.createdById) ?? null) : null },
+    })),
+  });
 }
 
 /**
@@ -43,11 +74,12 @@ export async function GET(_request: Request, ctx: { params: Promise<{ id: string
  * 售卖线索忽略 purchaseIntention；状态流转请走 /status 子资源。
  */
 export async function PATCH(request: Request, ctx: { params: Promise<{ id: string }> }) {
-  const { user, error } = await requireUser();
-  if (error) return error;
+  const g = await requireSpace();
+  if (g.error) return g.error;
+  const { user, prisma } = g;
 
   const { id } = await ctx.params;
-  const lead = await findLead(id);
+  const lead = await findLead(prisma, id);
   if (!lead) return fail(BizErrorCode.NotFound, "线索不存在");
 
   const parsed = LeadUpdateBody.safeParse(await request.json().catch(() => null));
@@ -56,12 +88,8 @@ export async function PATCH(request: Request, ctx: { params: Promise<{ id: strin
   }
   const b = parsed.data;
 
-  if (b.ownerId) {
-    const owner = await prisma.user.findFirst({
-      where: { id: b.ownerId, status: "ACTIVE" },
-      select: { id: true },
-    });
-    if (!owner) return fail(BizErrorCode.ParamError, "负责人不存在或已停用");
+  if (b.ownerId && !(await assertOwnerMember(g, b.ownerId))) {
+    return fail(BizErrorCode.ParamError, "负责人须为空间内启用成员");
   }
 
   const data: Record<string, unknown> = { updatedById: user.id };
@@ -95,11 +123,12 @@ export async function PATCH(request: Request, ctx: { params: Promise<{ id: strin
  * DELETE /api/v1/leads/{id} —— 软删除
  */
 export async function DELETE(_request: Request, ctx: { params: Promise<{ id: string }> }) {
-  const { user, error } = await requireUser();
-  if (error) return error;
+  const g = await requireSpace();
+  if (g.error) return g.error;
+  const { user, prisma } = g;
 
   const { id } = await ctx.params;
-  const lead = await findLead(id);
+  const lead = await findLead(prisma, id);
   if (!lead) return fail(BizErrorCode.NotFound, "线索不存在");
 
   await prisma.lead.update({

@@ -61,12 +61,19 @@ function cos(): COS {
   return client;
 }
 
-/** 对象键：前缀 + 时间戳_随机数 + 扩展名（design §6 1.6） */
-export function generateObjectKey(fileName: string): string {
+/** 对象键：前缀 + [空间/] + 时间戳_随机数 + 扩展名（空间间图片隔离） */
+export function generateObjectKey(fileName: string, spaceSlug?: string): string {
   const dot = fileName.lastIndexOf(".");
   const ext = dot >= 0 ? fileName.slice(dot).toLowerCase() : "";
   const cfg = getCosConfig();
-  return `${cfg.basePath}${Date.now()}_${randomInt(100000, 999999)}${ext}`;
+  const spacePrefix = spaceSlug ? `${spaceSlug}/` : "";
+  return `${cfg.basePath}${spacePrefix}${Date.now()}_${randomInt(100000, 999999)}${ext}`;
+}
+
+/** 空间对象键前缀（保存图片时的归属校验用） */
+export function spaceKeyPrefix(spaceSlug?: string): string {
+  const cfg = getCosConfig();
+  return `${cfg.basePath}${spaceSlug ? `${spaceSlug}/` : ""}`;
 }
 
 /** 预签名上传 URL（PUT，绑定 Content-Type） */

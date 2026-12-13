@@ -1,6 +1,5 @@
-import { prisma } from "@/lib/prisma";
 import { ok, fail, BizErrorCode } from "@/lib/api/http";
-import { requireUser } from "@/lib/auth/server";
+import { requireSpace } from "@/lib/auth/server";
 import { SourceProductBody } from "@/lib/schemas/lead-product";
 
 export const dynamic = "force-dynamic";
@@ -10,7 +9,7 @@ export const dynamic = "force-dynamic";
  * 重复设置为同一商品幂等成功；换绑会解除旧商品关联。
  */
 export async function PUT(request: Request, ctx: { params: Promise<{ id: string }> }) {
-  const { user, error } = await requireUser();
+  const { user, prisma, error } = await requireSpace();
   if (error) return error;
 
   const { id } = await ctx.params;
@@ -60,7 +59,7 @@ export async function PUT(request: Request, ctx: { params: Promise<{ id: string 
  * DELETE /api/v1/leads/{id}/source-product —— 解除来源商品关联
  */
 export async function DELETE(_request: Request, ctx: { params: Promise<{ id: string }> }) {
-  const { user, error } = await requireUser();
+  const { user, prisma, error } = await requireSpace();
   if (error) return error;
 
   const { id } = await ctx.params;

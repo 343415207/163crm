@@ -1,6 +1,5 @@
-import { prisma } from "@/lib/prisma";
 import { ok, fail, BizErrorCode } from "@/lib/api/http";
-import { requireUser } from "@/lib/auth/server";
+import { requireSpace } from "@/lib/auth/server";
 import { UploadUrlBody, UPLOAD_URL_TTL } from "@/lib/schemas/product";
 import { IMAGE_CONTENT_TYPES, IMAGE_EXT_MAP } from "@/lib/products/status";
 import { generateObjectKey, presignPutUrl, CosNotConfiguredError } from "@/lib/cos";
@@ -12,7 +11,7 @@ export const dynamic = "force-dynamic";
  * 签发 COS 预签名上传 URL；前端用 PUT 直传，文件不经过应用服务器。
  */
 export async function POST(request: Request, ctx: { params: Promise<{ id: string }> }) {
-  const { error } = await requireUser();
+  const { space, prisma, error } = await requireSpace();
   if (error) return error;
 
   const { id } = await ctx.params;
@@ -38,7 +37,7 @@ export async function POST(request: Request, ctx: { params: Promise<{ id: string
   }
 
   try {
-    const objectKey = generateObjectKey(fileName);
+    const objectKey = generateObjectKey(fileName, space.slug);
     const uploadUrl = await presignPutUrl(objectKey, contentType, UPLOAD_URL_TTL);
     return ok({
       objectKey,

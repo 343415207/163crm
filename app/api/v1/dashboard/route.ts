@@ -1,6 +1,5 @@
-import { prisma } from "@/lib/prisma";
 import { ok } from "@/lib/api/http";
-import { requireUser } from "@/lib/auth/server";
+import { requireSpace } from "@/lib/auth/server";
 import { ACTIVE_STATUSES } from "@/lib/leads/status";
 import { localDayRangeUtc } from "@/lib/time";
 
@@ -11,7 +10,7 @@ export const dynamic = "force-dynamic";
  * ?date=YYYY-MM-DD&tzOffsetMinutes=n（date 缺省为客户端本地今天）
  */
 export async function GET(request: Request) {
-  const { error } = await requireUser();
+  const { prisma, error } = await requireSpace();
   if (error) return error;
 
   const url = new URL(request.url);

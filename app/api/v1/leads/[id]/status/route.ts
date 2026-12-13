@@ -1,6 +1,5 @@
-import { prisma } from "@/lib/prisma";
 import { ok, fail, BizErrorCode } from "@/lib/api/http";
-import { requireUser } from "@/lib/auth/server";
+import { requireSpace } from "@/lib/auth/server";
 import { LeadStatusBody } from "@/lib/schemas/lead";
 import { canTransition, isValidStatus, STATUS_LABELS, type LeadType } from "@/lib/leads/status";
 
@@ -10,7 +9,7 @@ export const dynamic = "force-dynamic";
  * POST /api/v1/leads/{id}/status —— 状态变更（服务层状态机集中校验）
  */
 export async function POST(request: Request, ctx: { params: Promise<{ id: string }> }) {
-  const { user, error } = await requireUser();
+  const { user, prisma, error } = await requireSpace();
   if (error) return error;
 
   const { id } = await ctx.params;

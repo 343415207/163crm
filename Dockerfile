@@ -17,8 +17,9 @@ WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 ENV NODE_ENV=production
-# 生成 Prisma Client（npm ci 阶段无 schema，不会自动生成）
+# 生成 Prisma Client（业务库 + 主库，npm ci 阶段无 schema 不会自动生成）
 RUN npx prisma generate
+RUN npx prisma generate --schema prisma/master/schema.prisma
 RUN npm run build
 
 # 一次性迁移服务：compose 里 migrate 使用该阶段执行 prisma migrate deploy
@@ -27,8 +28,10 @@ WORKDIR /app
 RUN apk add --no-cache openssl
 COPY --from=deps /app/node_modules ./node_modules
 COPY prisma ./prisma
+COPY scripts ./scripts
+RUN npx prisma generate --schema prisma/master/schema.prisma
 COPY package.json ./
-CMD ["npx", "prisma", "migrate", "deploy"]
+CMD ["node", "scripts/migrate-all.mjs"]
 
 FROM base AS runner
 WORKDIR /app

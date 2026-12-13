@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
+import { master } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
 
@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 export async function GET() {
   let db = "ok";
   try {
-    await prisma.$queryRaw`SELECT 1`;
+    await master.$queryRaw`SELECT 1`;
   } catch {
     db = "error";
   }

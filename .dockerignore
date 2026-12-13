@@ -10,3 +10,4 @@ docker-compose.yml
 .dockerignore
 *.tsbuildinfo
 .DS_Store
+prisma/generated

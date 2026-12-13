@@ -1,0 +1,242 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import {
+  App,
+  Button,
+  Card,
+  Form,
+  Input,
+  Modal,
+  Select,
+  Switch,
+  Table,
+  Tag,
+  Typography,
+} from "antd";
+import { PlusOutlined } from "@ant-design/icons";
+import { apiGet, apiPatch, apiPost, ApiError } from "@/lib/api-client";
+
+interface MemberRow {
+  memberId: string;
+  userId: string;
+  username: string;
+  displayName: string;
+  role: string;
+  status: string;
+}
+
+interface MeResp {
+  user: { isSuperAdmin: boolean };
+  space: { id: string; name: string };
+  role: string;
+}
+
+const ROLE_LABELS: Record<string, string> = {
+  OWNER: "所有者",
+  ADMIN: "管理员",
+  OPERATOR: "运营",
+};
+
+export default function MembersPage() {
+  const { message } = App.useApp();
+  const [me, setMe] = useState<MeResp | null>(null);
+  const [data, setData] = useState<MemberRow[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [addOpen, setAddOpen] = useState(false);
+  const [editing, setEditing] = useState<MemberRow | null>(null);
+  const [form] = Form.useForm();
+  const [editForm] = Form.useForm();
+
+  const load = useCallback(async () => {
+    if (!me?.space.id) return;
+    setLoading(true);
+    try {
+      const resp = await apiGet<{ items: MemberRow[] }>(`/api/v1/spaces/${me.space.id}/members`);
+      setData(resp.items);
+    } finally {
+      setLoading(false);
+    }
+  }, [me]);
+
+  useEffect(() => {
+    apiGet<MeResp>("/api/v1/auth/me").then((d) => setMe(d));
+  }, []);
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  const isSuper = !!me?.user.isSuperAdmin;
+
+  async function addMember() {
+    const v = await form.validateFields();
+    try {
+      await apiPost(`/api/v1/spaces/${me!.space.id}/members`, {
+        username: v.username,
+        password: v.password,
+        displayName: v.displayName,
+        ...(isSuper && v.role ? { role: v.role } : {}),
+      });
+      message.success("成员已添加");
+      setAddOpen(false);
+      form.resetFields();
+      load();
+    } catch (e) {
+      message.error(e instanceof ApiError ? e.message : "添加失败");
+    }
+  }
+
+  function openEdit(row: MemberRow) {
+    setEditing(row);
+    editForm.setFieldsValue({ displayName: row.displayName, role: row.role, password: "" });
+  }
+
+  async function submitEdit() {
+    const v = await editForm.validateFields();
+    if (!editing) return;
+    try {
+      await apiPatch(`/api/v1/spaces/${me!.space.id}/members/${editing.userId}`, {
+        displayName: v.displayName,
+        ...(v.role ? { role: v.role } : {}),
+        ...(v.password ? { password: v.password } : {}),
+      });
+      message.success("已更新");
+      setEditing(null);
+      load();
+    } catch (e) {
+      message.error(e instanceof ApiError ? e.message : "更新失败");
+    }
+  }
+
+  async function toggle(row: MemberRow) {
+    const status = row.status === "ACTIVE" ? "DISABLED" : "ACTIVE";
+    try {
+      await apiPatch(`/api/v1/spaces/${me!.space.id}/members/${row.userId}`, { status });
+      message.success(status === "ACTIVE" ? "已启用" : "已停用");
+      load();
+    } catch (e) {
+      message.error(e instanceof ApiError ? e.message : "操作失败");
+    }
+  }
+
+  return (
+    <Card
+      title={`空间与成员 · ${me?.space.name ?? ""}`}
+      extra={
+        <Button type="primary" icon={<PlusOutlined />} onClick={() => setAddOpen(true)}>
+          添加成员
+        </Button>
+      }
+    >
+      <Table<MemberRow>
+        rowKey="memberId"
+        loading={loading}
+        dataSource={data}
+        pagination={false}
+        columns={[
+          { title: "用户名", dataIndex: "username" },
+          { title: "显示名", dataIndex: "displayName" },
+          {
+            title: "角色",
+            dataIndex: "role",
+            render: (r) => (
+              <Tag color={r === "OWNER" ? "volcano" : r === "ADMIN" ? "gold" : "green"}>
+                {ROLE_LABELS[r] ?? r}
+              </Tag>
+            ),
+          },
+          ...(isSuper
+            ? [
+                {
+                  title: "状态",
+                  dataIndex: "status",
+                  render: (s: string, row: MemberRow) => (
+                    <Switch
+                      checked={s === "ACTIVE"}
+                      checkedChildren="启用"
+                      unCheckedChildren="停用"
+                      disabled={row.role === "OWNER"}
+                      onChange={() => toggle(row)}
+                    />
+                  ),
+                },
+              ]
+            : []),
+          {
+            title: "操作",
+            width: 80,
+            render: (_, row) =>
+              row.role !== "OWNER" ? <a onClick={() => openEdit(row)}>编辑</a> : null,
+          },
+        ]}
+      />
+      <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+        空间管理员可添加运营成员并重置其密码；启停账号与设置所有者由平台管理员在成员编辑中操作。
+        一个账号可被加入多个空间（在各空间分别添加同名用户即可）。
+      </Typography.Text>
+
+      <Modal title="添加成员" open={addOpen} onOk={addMember} onCancel={() => setAddOpen(false)} destroyOnClose>
+        <Form form={form} layout="vertical" style={{ marginTop: 16 }}>
+          <Form.Item
+            name="username"
+            label="用户名"
+            rules={[
+              { required: true, message: "请输入用户名" },
+              { pattern: /^[a-zA-Z0-9_]+$/, message: "仅字母/数字/下划线" },
+            ]}
+          >
+            <Input placeholder="全局唯一；已存在则直接加入本空间" />
+          </Form.Item>
+          <Form.Item name="displayName" label="显示名" rules={[{ required: true, message: "请输入显示名" }]}>
+            <Input placeholder="如：运营小王" />
+          </Form.Item>
+          <Form.Item name="password" label="初始密码" rules={[{ required: true }, { min: 8, message: "至少 8 位" }]}>
+            <Input.Password placeholder="至少 8 位" />
+          </Form.Item>
+          {isSuper && (
+            <Form.Item name="role" label="角色" initialValue="OPERATOR">
+              <Select
+                options={[
+                  { value: "OPERATOR", label: "运营人员" },
+                  { value: "ADMIN", label: "管理员" },
+                ]}
+              />
+            </Form.Item>
+          )}
+        </Form>
+      </Modal>
+
+      <Modal
+        title={`编辑成员 · ${editing?.username ?? ""}`}
+        open={!!editing}
+        onOk={submitEdit}
+        onCancel={() => setEditing(null)}
+        destroyOnClose
+      >
+        <Form form={editForm} layout="vertical" style={{ marginTop: 16 }}>
+          <Form.Item name="displayName" label="显示名" rules={[{ required: true, message: "请输入显示名" }]}>
+            <Input />
+          </Form.Item>
+          {isSuper && (
+            <Form.Item name="role" label="角色">
+              <Select
+                options={[
+                  { value: "OPERATOR", label: "运营人员" },
+                  { value: "ADMIN", label: "管理员" },
+                ]}
+              />
+            </Form.Item>
+          )}
+          <Form.Item
+            name="password"
+            label="重置密码"
+            extra="留空表示不修改"
+            rules={[{ min: 8, message: "至少 8 位" }]}
+          >
+            <Input.Password placeholder="输入新密码以重置（选填）" />
+          </Form.Item>
+        </Form>
+      </Modal>
+    </Card>
+  );
+}

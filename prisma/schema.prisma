@@ -1,4 +1,6 @@
-// 163CRM 数据模型（对照 docs/requirements/mvp/design.md §4.2）
+// 163CRM 业务库（每个空间一个独立数据库 space_<slug>，由主库 spaces 表登记）
+// 账号/空间/成员在主库（prisma/master/schema.prisma），业务表不再关联 users，
+// *_by 字段仅存主库用户 id，展示名由服务端经主库解析。
 // MySQL 8 · InnoDB · utf8mb4 · uuid 主键(char 36) · datetime(3) 存 UTC
 
 generator client {
@@ -7,32 +9,7 @@ generator client {
 
 datasource db {
   provider = "mysql"
-  url      = env("DATABASE_URL")
-}
-
-/// 系统用户。role: ADMIN | OPERATOR；status: ACTIVE | DISABLED
-model User {
-  id           String   @id @default(uuid()) @db.Char(36)
-  username     String   @unique @db.VarChar(64)
-  passwordHash String   @map("password_hash") @db.VarChar(255)
-  displayName  String   @map("display_name") @db.VarChar(100)
-  role         String   @db.VarChar(20)
-  status       String   @db.VarChar(20)
-  createdAt    DateTime @map("created_at") @default(now()) @db.DateTime(3)
-  updatedAt    DateTime @map("updated_at") @updatedAt @db.DateTime(3)
-
-  ownedLeads               Lead[]          @relation("LeadOwner")
-  createdLeads             Lead[]          @relation("LeadCreatedBy")
-  updatedLeads             Lead[]          @relation("LeadUpdatedBy")
-  leadFollowUps            LeadFollowUp[]
-  leadStatusLogs           LeadStatusLog[]
-  createdCustomers         Customer[]      @relation("CustomerCreatedBy")
-  updatedCustomers         Customer[]      @relation("CustomerUpdatedBy")
-  createdProducts          Product[]       @relation("ProductCreatedBy")
-  updatedProducts          Product[]       @relation("ProductUpdatedBy")
-  createdLeadProducts      LeadProduct[]
-
-  @@map("users")
+  url      = env("SPACE_DATABASE_URL")
 }
 
 /// 客户（外部买家/卖家联系人）。软删除。
@@ -50,8 +27,6 @@ model Customer {
   updatedAt  DateTime  @map("updated_at") @updatedAt @db.DateTime(3)
   deletedAt  DateTime? @map("deleted_at") @db.DateTime(3)
 
-  createdBy   User         @relation("CustomerCreatedBy", fields: [createdById], references: [id])
-  updatedBy   User         @relation("CustomerUpdatedBy", fields: [updatedById], references: [id])
   leads       Lead[]
   sellerProducts Product[] @relation("ProductSeller")
 
@@ -79,9 +54,6 @@ model Lead {
   deletedAt         DateTime? @map("deleted_at") @db.DateTime(3)
 
   customer     Customer        @relation(fields: [customerId], references: [id])
-  owner        User?           @relation("LeadOwner", fields: [ownerId], references: [id])
-  createdBy    User            @relation("LeadCreatedBy", fields: [createdById], references: [id])
-  updatedBy    User            @relation("LeadUpdatedBy", fields: [updatedById], references: [id])
   followUps    LeadFollowUp[]
   statusLogs   LeadStatusLog[]
   leadProducts LeadProduct[]
@@ -106,7 +78,6 @@ model LeadFollowUp {
   createdAt       DateTime  @map("created_at") @default(now()) @db.DateTime(3)
 
   lead       Lead @relation(fields: [leadId], references: [id])
-  createdBy  User @relation(fields: [createdById], references: [id])
 
   @@index([leadId, createdAt(sort: Desc)])
   @@map("lead_follow_ups")
@@ -137,8 +108,6 @@ model Product {
 
   sellerCustomer Customer?      @relation("ProductSeller", fields: [sellerCustomerId], references: [id])
   sourceLead     Lead?          @relation("ProductSourceLead", fields: [sourceLeadId], references: [id])
-  createdBy      User           @relation("ProductCreatedBy", fields: [createdById], references: [id])
-  updatedBy      User           @relation("ProductUpdatedBy", fields: [updatedById], references: [id])
   images         ProductImage[]
   leadProducts   LeadProduct[]
 
@@ -151,23 +120,7 @@ model Product {
   @@map("products")
 }
 
-/// 线索状态流转日志（线索详情「日志」数据源：状态变更 + 跟进记录合并展示）。
-model LeadStatusLog {
-  id          String   @id @default(uuid()) @db.Char(36)
-  leadId      String   @map("lead_id") @db.Char(36)
-  fromStatus  String?  @map("from_status") @db.VarChar(30)
-  toStatus    String   @map("to_status") @db.VarChar(30)
-  createdById String   @map("created_by") @db.Char(36)
-  createdAt   DateTime @map("created_at") @default(now()) @db.DateTime(3)
-
-  lead      Lead @relation(fields: [leadId], references: [id])
-  createdBy User @relation(fields: [createdById], references: [id])
-
-  @@index([leadId, createdAt(sort: Desc)])
-  @@map("lead_status_logs")
-}
-
-/// 商品图片元数据（文件在腾讯云 COS，库存 object_key）。
+/// 商品图片元数据（文件在腾讯云 COS，库存 object_key，前缀按空间隔离）。
 model ProductImage {
   id           String   @id @default(uuid()) @db.Char(36)
   productId    String   @map("product_id") @db.Char(36)
@@ -197,12 +150,26 @@ model LeadProduct {
   createdAt   DateTime @map("created_at") @default(now()) @db.DateTime(3)
   updatedAt   DateTime @map("updated_at") @updatedAt @db.DateTime(3)
 
-  lead      Lead    @relation(fields: [leadId], references: [id])
-  product   Product @relation(fields: [productId], references: [id])
-  createdBy User    @relation(fields: [createdById], references: [id])
+  lead    Lead    @relation(fields: [leadId], references: [id])
+  product Product @relation(fields: [productId], references: [id])
 
   @@unique([leadId, productId])
   @@index([leadId, status])
   @@index([productId])
   @@map("lead_products")
+}
+
+/// 线索状态流转日志（线索详情「日志」数据源）。
+model LeadStatusLog {
+  id          String   @id @default(uuid()) @db.Char(36)
+  leadId      String   @map("lead_id") @db.Char(36)
+  fromStatus  String?  @map("from_status") @db.VarChar(30)
+  toStatus    String   @map("to_status") @db.VarChar(30)
+  createdById String   @map("created_by") @db.Char(36)
+  createdAt   DateTime @map("created_at") @default(now()) @db.DateTime(3)
+
+  lead Lead @relation(fields: [leadId], references: [id])
+
+  @@index([leadId, createdAt(sort: Desc)])
+  @@map("lead_status_logs")
 }

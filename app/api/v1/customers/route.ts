@@ -1,6 +1,5 @@
-import { prisma } from "@/lib/prisma";
 import { ok, fail, BizErrorCode } from "@/lib/api/http";
-import { requireUser } from "@/lib/auth/server";
+import { requireSpace } from "@/lib/auth/server";
 import { CustomerBody } from "@/lib/schemas/customer";
 
 export const dynamic = "force-dynamic";
@@ -15,7 +14,7 @@ function normalize(value: string | undefined): string | null | undefined {
  * GET /api/v1/customers —— 分页 + 姓名/手机号/微信号关键词
  */
 export async function GET(request: Request) {
-  const { error } = await requireUser();
+  const { prisma, error } = await requireSpace();
   if (error) return error;
 
   const url = new URL(request.url);
@@ -71,7 +70,7 @@ export async function GET(request: Request) {
  * POST /api/v1/customers —— 创建客户
  */
 export async function POST(request: Request) {
-  const { user, error } = await requireUser();
+  const { user, prisma, error } = await requireSpace();
   if (error) return error;
 
   const parsed = CustomerBody.safeParse(await request.json().catch(() => null));

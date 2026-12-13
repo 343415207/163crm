@@ -1,8 +1,8 @@
-import { prisma } from "@/lib/prisma";
 import { ok, fail, BizErrorCode } from "@/lib/api/http";
-import { requireUser } from "@/lib/auth/server";
+import { requireSpace } from "@/lib/auth/server";
 import { FollowUpCreateBody } from "@/lib/schemas/lead";
 import { canTransition, STATUS_LABELS, type LeadType } from "@/lib/leads/status";
+import { userNamesByIds } from "@/lib/users-lookup";
 
 export const dynamic = "force-dynamic";
 
@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
  * GET /api/v1/leads/{id}/follow-ups —— 跟进时间线（按时间倒序）
  */
 export async function GET(request: Request, ctx: { params: Promise<{ id: string }> }) {
-  const { error } = await requireUser();
+  const { prisma, error } = await requireSpace();
   if (error) return error;
 
   const { id } = await ctx.params;
@@ -30,10 +30,12 @@ export async function GET(request: Request, ctx: { params: Promise<{ id: string 
       orderBy: { createdAt: "desc" },
       skip: (page - 1) * pageSize,
       take: pageSize,
-      include: { createdBy: { select: { id: true, displayName: true } } },
     }),
     prisma.leadFollowUp.count({ where: { leadId: id } }),
   ]);
+
+  // 记录人姓名经主库解析
+  const nameMap = await userNamesByIds(rows.map((f) => f.createdById));
 
   return ok({
     items: rows.map((f) => ({
@@ -43,7 +45,7 @@ export async function GET(request: Request, ctx: { params: Promise<{ id: string 
       content: f.content,
       customerFeedback: f.customerFeedback,
       nextFollowUpAt: f.nextFollowUpAt,
-      createdByName: f.createdBy.displayName,
+      createdByName: nameMap.get(f.createdById) ?? "—",
       createdAt: f.createdAt,
     })),
     page,
@@ -58,7 +60,7 @@ export async function GET(request: Request, ctx: { params: Promise<{ id: string 
  * 传值=设置新时间；传 null=清空；缺省=保持不变。
  */
 export async function POST(request: Request, ctx: { params: Promise<{ id: string }> }) {
-  const { user, error } = await requireUser();
+  const { user, prisma, error } = await requireSpace();
   if (error) return error;
 
   const { id } = await ctx.params;

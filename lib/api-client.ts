@@ -18,10 +18,13 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     headers: init?.body ? { "Content-Type": "application/json", ...init?.headers } : init?.headers,
     ...init,
   });
-  if (res.status === 401 && !path.includes("/auth/")) {
-    // 会话过期 → 登录页
-    if (typeof window !== "undefined") window.location.href = "/login";
-    throw new ApiError(40101, "未登录或会话已过期");
+  if (res.status === 401 && !path.includes("/auth/") && !path.includes("/spaces/enter")) {
+    // 会话过期 → 登录页；缺空间上下文 → 空间选择页
+    const json0 = (await res.clone().json().catch(() => null)) as { code?: number } | null;
+    if (typeof window !== "undefined") {
+      window.location.href = json0?.code === 40103 ? "/spaces" : "/login";
+    }
+    throw new ApiError(json0?.code ?? 40101, json0?.code === 40103 ? "请先选择空间" : "未登录或会话已过期");
   }
   const json = (await res.json().catch(() => null)) as
     | { code: number; message: string; data: T | null }

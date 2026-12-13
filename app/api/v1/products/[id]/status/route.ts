@@ -1,6 +1,5 @@
-import { prisma } from "@/lib/prisma";
 import { ok, fail, BizErrorCode } from "@/lib/api/http";
-import { requireUser } from "@/lib/auth/server";
+import { requireSpace } from "@/lib/auth/server";
 import { ProductStatusBody } from "@/lib/schemas/product";
 import {
   canTransitionProduct,
@@ -14,7 +13,7 @@ export const dynamic = "force-dynamic";
  * POST /api/v1/products/{id}/status —— 状态变更（集中校验 + 触碰 updated_at）
  */
 export async function POST(request: Request, ctx: { params: Promise<{ id: string }> }) {
-  const { user, error } = await requireUser();
+  const { user, prisma, error } = await requireSpace();
   if (error) return error;
 
   const { id } = await ctx.params;

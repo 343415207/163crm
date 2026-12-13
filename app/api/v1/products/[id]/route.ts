@@ -1,12 +1,11 @@
-import { prisma } from "@/lib/prisma";
 import { ok, fail, BizErrorCode } from "@/lib/api/http";
-import { requireUser } from "@/lib/auth/server";
+import { requireSpace } from "@/lib/auth/server";
 import { ProductBody, toMoney } from "@/lib/schemas/product";
 import { presignGetUrl, CosNotConfiguredError } from "@/lib/cos";
 
 export const dynamic = "force-dynamic";
 
-async function findProduct(id: string) {
+async function findProduct(prisma: import("@prisma/client").PrismaClient, id: string) {
   return prisma.product.findFirst({ where: { id, deletedAt: null }, select: { id: true } });
 }
 
@@ -14,11 +13,11 @@ async function findProduct(id: string) {
  * GET /api/v1/products/{id} —— 详情（图片按排序返回，URL 为预签名）
  */
 export async function GET(_request: Request, ctx: { params: Promise<{ id: string }> }) {
-  const { error } = await requireUser();
+  const { prisma, error } = await requireSpace();
   if (error) return error;
 
   const { id } = await ctx.params;
-  if (!(await findProduct(id))) return fail(BizErrorCode.NotFound, "商品不存在");
+  if (!(await findProduct(prisma, id))) return fail(BizErrorCode.NotFound, "商品不存在");
 
   const p = await prisma.product.findUnique({
     where: { id },
@@ -77,11 +76,11 @@ export async function GET(_request: Request, ctx: { params: Promise<{ id: string
  * PATCH /api/v1/products/{id}
  */
 export async function PATCH(request: Request, ctx: { params: Promise<{ id: string }> }) {
-  const { user, error } = await requireUser();
+  const { user, prisma, error } = await requireSpace();
   if (error) return error;
 
   const { id } = await ctx.params;
-  if (!(await findProduct(id))) return fail(BizErrorCode.NotFound, "商品不存在");
+  if (!(await findProduct(prisma, id))) return fail(BizErrorCode.NotFound, "商品不存在");
 
   const parsed = ProductBody.partial().safeParse(await request.json().catch(() => null));
   if (!parsed.success) {
@@ -122,11 +121,11 @@ export async function PATCH(request: Request, ctx: { params: Promise<{ id: strin
  * DELETE /api/v1/products/{id} —— 软删除
  */
 export async function DELETE(_request: Request, ctx: { params: Promise<{ id: string }> }) {
-  const { user, error } = await requireUser();
+  const { user, prisma, error } = await requireSpace();
   if (error) return error;
 
   const { id } = await ctx.params;
-  if (!(await findProduct(id))) return fail(BizErrorCode.NotFound, "商品不存在");
+  if (!(await findProduct(prisma, id))) return fail(BizErrorCode.NotFound, "商品不存在");
 
   await prisma.product.update({
     where: { id },

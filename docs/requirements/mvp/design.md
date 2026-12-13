@@ -482,3 +482,4 @@ flowchart TD
 | V1.1 | 2026-12-12 | Claude | 数据库由 PostgreSQL 调整为 MySQL 8；商品图片存储由本地卷调整为腾讯云 COS 预签名直传（方案参考 car 项目） |
 | V1.2 | 2026-12-12 | Claude | 确认图片方案：预签名直传；存储桶与 erp/car 共用 mengu-1251481375，以 COS_BASE_PATH=163crm/ 前缀隔离，落实配置默认值 |
 | V1.3 | 2026-12-13 | Claude | 新增 lead_status_logs 状态流转日志表；线索详情改版为展示/功能隔离四段式（信息/相关商品/跟进记录/日志）；线索创建支持携带 next_follow_up_at |
+| V1.4 | 2026-12-13 | Claude | 多空间（团队）架构：主库（users/spaces/space_members，全局账号+成员关系）+ 每空间独立业务库 space_<slug>（7 张业务表不加租户字段）；会话 Cookie 携带空间，业务守卫按空间解析连接与成员资格；COS 对象键按空间前缀隔离；/spaces 选择与切换、空间与成员管理页；建空间=建库+内嵌建表 SQL（幂等）。**破坏性变更：升级需重建数据卷** |

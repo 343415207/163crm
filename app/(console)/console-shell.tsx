@@ -8,15 +8,23 @@ import {
   TeamOutlined,
   AimOutlined,
   ShopOutlined,
-  UserOutlined,
+  UsergroupAddOutlined,
   LogoutOutlined,
   MenuOutlined,
+  SwapOutlined,
 } from "@ant-design/icons";
-import type { SessionUser } from "@/lib/auth/server";
 import { apiPost } from "@/lib/api-client";
 import { palette as c } from "@/lib/ui/tokens";
 
 const { Sider, Header, Content } = Layout;
+
+interface ShellProps {
+  user: { id: string; username: string; displayName: string; isSuperAdmin: boolean };
+  space: { id: string; slug: string; name: string; role: string };
+  role: string;
+  spaces: Array<{ id: string; slug: string; name: string; role: string }>;
+  children: React.ReactNode;
+}
 
 function BrandLockup({ compact = false }: { compact?: boolean }) {
   return (
@@ -54,29 +62,22 @@ function BrandLockup({ compact = false }: { compact?: boolean }) {
   );
 }
 
-export function ConsoleShell({
-  user,
-  children,
-}: {
-  user: SessionUser;
-  children: React.ReactNode;
-}) {
+export function ConsoleShell({ user, space, role, spaces, children }: ShellProps) {
   const router = useRouter();
   const pathname = usePathname();
   const { message } = App.useApp();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const screens = Grid.useBreakpoint();
-  // md(768px) 以下切换为抽屉导航
   const isMobile = !screens.md;
+
+  const isAdmin = user.isSuperAdmin || role === "OWNER" || role === "ADMIN";
 
   const items = [
     { key: "/workbench", icon: <DashboardOutlined />, label: "工作台" },
     { key: "/customers", icon: <TeamOutlined />, label: "客户" },
     { key: "/leads", icon: <AimOutlined />, label: "线索" },
     { key: "/products", icon: <ShopOutlined />, label: "商品" },
-    ...(user.role === "ADMIN"
-      ? [{ key: "/users", icon: <UserOutlined />, label: "系统用户" }]
-      : []),
+    ...(isAdmin ? [{ key: "/members", icon: <UsergroupAddOutlined />, label: "空间与成员" }] : []),
   ];
 
   const selected = items.find((i) => pathname.startsWith(i.key))?.key ?? "/workbench";
@@ -85,6 +86,12 @@ export function ConsoleShell({
     await apiPost("/api/v1/auth/logout");
     message.success("已退出");
     router.replace("/login");
+  }
+
+  async function enterSpace(spaceId: string) {
+    await apiPost("/api/v1/spaces/enter", { spaceId });
+    router.push("/workbench");
+    router.refresh();
   }
 
   const navMenu = (
@@ -160,26 +167,50 @@ export function ConsoleShell({
               <MenuOutlined />
             </button>
           )}
-          {isMobile && (
-            <span className="font-display" style={{ color: c.ink, fontSize: 16, letterSpacing: 2 }}>
-              梦号坊
+          {/* 当前空间 + 切换 */}
+          {(spaces.length > 1 || user.isSuperAdmin) && !isMobile ? (
+            <Dropdown
+              menu={{
+                items: spaces.map((s) => ({
+                  key: s.id,
+                  label: `${s.name}${s.id === space.id ? " ✓" : ""}`,
+                })),
+                onClick: ({ key }) => key !== space.id && enterSpace(key),
+              }}
+            >
+              <span style={{ cursor: "pointer", fontSize: 13, display: "inline-flex", gap: 6, alignItems: "center" }}>
+                <SwapOutlined style={{ color: c.goldDeep }} />
+                <span className="font-display" style={{ fontSize: 15 }}>
+                  {space.name}
+                </span>
+              </span>
+            </Dropdown>
+          ) : (
+            <span className="font-display" style={{ fontSize: isMobile ? 16 : 15 }}>
+              {space.name}
             </span>
           )}
           <span style={{ flex: 1 }} />
           <Dropdown
             menu={{
               items: [
-                {
-                  key: "logout",
-                  icon: <LogoutOutlined />,
-                  label: "退出登录",
-                  onClick: logout,
-                },
+                ...(spaces.length > 1
+                  ? [
+                      {
+                        key: "switch",
+                        icon: <SwapOutlined />,
+                        label: "切换空间",
+                        onClick: () => router.push("/spaces"),
+                      },
+                    ]
+                  : []),
+                { key: "logout", icon: <LogoutOutlined />, label: "退出登录", onClick: logout },
               ],
             }}
           >
             <span style={{ color: c.ink2, cursor: "pointer", fontSize: 13 }}>
-              {user.displayName}（{user.role === "ADMIN" ? "管理员" : "运营"}）
+              {user.displayName}
+              {user.isSuperAdmin ? "（平台管理员）" : ""}
             </span>
           </Dropdown>
         </Header>

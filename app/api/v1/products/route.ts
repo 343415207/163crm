@@ -1,6 +1,5 @@
-import { prisma } from "@/lib/prisma";
 import { ok, fail, BizErrorCode } from "@/lib/api/http";
-import { requireUser } from "@/lib/auth/server";
+import { requireSpace } from "@/lib/auth/server";
 import { ProductBody, toMoney } from "@/lib/schemas/product";
 import { isValidProductStatus } from "@/lib/products/status";
 import { presignGetUrl, CosNotConfiguredError } from "@/lib/cos";
@@ -17,7 +16,7 @@ function orNull(v: string | undefined | null): string | null | undefined {
  * 返回封面预签名 URL（1 小时有效，COS 未配置时为 null）。
  */
 export async function GET(request: Request) {
-  const { error } = await requireUser();
+  const { prisma, error } = await requireSpace();
   if (error) return error;
 
   const url = new URL(request.url);
@@ -102,7 +101,7 @@ export async function GET(request: Request) {
  * POST /api/v1/products —— 创建商品（MVP 固定 GAME_ACCOUNT）
  */
 export async function POST(request: Request) {
-  const { user, error } = await requireUser();
+  const { user, prisma, error } = await requireSpace();
   if (error) return error;
 
   const parsed = ProductBody.safeParse(await request.json().catch(() => null));

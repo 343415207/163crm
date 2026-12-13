@@ -54,9 +54,10 @@ export default function LoginPage() {
   async function onFinish(values: LoginForm) {
     setLoading(true);
     try {
-      await apiPost("/api/v1/auth/login", values);
+      const resp = await apiPost<{ space: { id: string } | null }>("/api/v1/auth/login", values);
       message.success("登录成功");
-      router.replace("/workbench");
+      // 多空间用户先选空间；单空间已自动进入
+      router.replace(resp.space ? "/workbench" : "/spaces");
     } catch (e) {
       message.error(e instanceof ApiError ? e.message : "登录失败，请重试");
     } finally {

@@ -1,6 +1,5 @@
-import { prisma } from "@/lib/prisma";
 import { ok, fail, BizErrorCode } from "@/lib/api/http";
-import { requireUser } from "@/lib/auth/server";
+import { requireSpace } from "@/lib/auth/server";
 import { CustomerBody } from "@/lib/schemas/customer";
 
 export const dynamic = "force-dynamic";
@@ -15,7 +14,7 @@ function patchValue(value: string | undefined): string | null | undefined {
  * GET /api/v1/customers/{id} —— 详情 + 关联线索摘要
  */
 export async function GET(_request: Request, ctx: { params: Promise<{ id: string }> }) {
-  const { error } = await requireUser();
+  const { prisma, error } = await requireSpace();
   if (error) return error;
 
   const { id } = await ctx.params;
@@ -35,8 +34,6 @@ export async function GET(_request: Request, ctx: { params: Promise<{ id: string
           updatedAt: true,
         },
       },
-      createdBy: { select: { id: true, displayName: true } },
-      updatedBy: { select: { id: true, displayName: true } },
     },
   });
   if (!customer) {
@@ -53,7 +50,7 @@ export async function GET(_request: Request, ctx: { params: Promise<{ id: string
  * PATCH /api/v1/customers/{id} —— 更新客户
  */
 export async function PATCH(request: Request, ctx: { params: Promise<{ id: string }> }) {
-  const { user, error } = await requireUser();
+  const { user, prisma, error } = await requireSpace();
   if (error) return error;
 
   const { id } = await ctx.params;
@@ -91,7 +88,7 @@ export async function PATCH(request: Request, ctx: { params: Promise<{ id: strin
  * DELETE /api/v1/customers/{id} —— 软删除
  */
 export async function DELETE(_request: Request, ctx: { params: Promise<{ id: string }> }) {
-  const { user, error } = await requireUser();
+  const { user, prisma, error } = await requireSpace();
   if (error) return error;
 
   const { id } = await ctx.params;

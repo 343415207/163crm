@@ -34,3 +34,6 @@ next-env.d.ts
 
 # 备份文件
 backups/
+
+# prisma 生成的主库 client（构建时生成）
+generated/

@@ -1,6 +1,5 @@
-import { prisma } from "@/lib/prisma";
 import { ok, fail, BizErrorCode } from "@/lib/api/http";
-import { requireUser } from "@/lib/auth/server";
+import { requireSpace } from "@/lib/auth/server";
 import { RecommendProductBody } from "@/lib/schemas/lead-product";
 import { isPrismaError } from "@/lib/prisma-errors";
 
@@ -10,7 +9,7 @@ export const dynamic = "force-dynamic";
  * GET /api/v1/leads/{id}/products —— 购买线索的推荐商品列表
  */
 export async function GET(_request: Request, ctx: { params: Promise<{ id: string }> }) {
-  const { error } = await requireUser();
+  const { prisma, error } = await requireSpace();
   if (error) return error;
 
   const { id } = await ctx.params;
@@ -57,7 +56,7 @@ export async function GET(_request: Request, ctx: { params: Promise<{ id: string
  * POST /api/v1/leads/{id}/products —— 添加推荐商品（仅购买线索）
  */
 export async function POST(request: Request, ctx: { params: Promise<{ id: string }> }) {
-  const { user, error } = await requireUser();
+  const { user, prisma, error } = await requireSpace();
   if (error) return error;
 
   const { id } = await ctx.params;

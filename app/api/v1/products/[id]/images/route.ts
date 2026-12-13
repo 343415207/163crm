@@ -1,8 +1,8 @@
-import { prisma } from "@/lib/prisma";
 import { ok, fail, BizErrorCode } from "@/lib/api/http";
-import { requireUser } from "@/lib/auth/server";
+import { requireSpace } from "@/lib/auth/server";
 import { SaveImageBody, ACCESS_URL_TTL } from "@/lib/schemas/product";
 import { IMAGE_CONTENT_TYPES } from "@/lib/products/status";
+import { spaceKeyPrefix } from "@/lib/cos";
 import { headObject, presignGetUrl, CosNotConfiguredError } from "@/lib/cos";
 
 export const dynamic = "force-dynamic";
@@ -14,7 +14,7 @@ export const dynamic = "force-dynamic";
  * 服务端 HEAD 对象核对存在性、大小与类型后入库；首张自动设为封面。
  */
 export async function POST(request: Request, ctx: { params: Promise<{ id: string }> }) {
-  const { user, error } = await requireUser();
+  const { user, space, prisma, error } = await requireSpace();
   if (error) return error;
 
   const { id } = await ctx.params;
@@ -30,8 +30,8 @@ export async function POST(request: Request, ctx: { params: Promise<{ id: string
   }
   const { objectKey, sortOrder } = parsed.data;
 
-  // 防御：对象键必须以配置前缀开头且不含路径穿越
-  const base = process.env.COS_BASE_PATH || "163crm/";
+  // 防御：对象键必须以「配置前缀+空间名」开头且不含路径穿越
+  const base = spaceKeyPrefix(space.slug);
   if (!objectKey.startsWith(base) || objectKey.includes("..")) {
     return fail(BizErrorCode.ParamError, "对象键不合法");
   }

@@ -1,7 +1,8 @@
+import { master } from "@/lib/db";
+import { userNamesByIds } from "@/lib/users-lookup";
 import { Prisma } from "@prisma/client";
-import { prisma } from "@/lib/prisma";
 import { ok, fail, BizErrorCode } from "@/lib/api/http";
-import { requireUser } from "@/lib/auth/server";
+import { requireSpace } from "@/lib/auth/server";
 import { LeadCreateBody } from "@/lib/schemas/lead";
 import {
   isValidStatus,
@@ -24,7 +25,7 @@ function orNull(v: string | undefined | null): string | null | undefined {
  * tzOffsetMinutes 用于 due 的"本地今天"换算（默认 0=UTC）
  */
 export async function GET(request: Request) {
-  const { error } = await requireUser();
+  const { prisma, error } = await requireSpace();
   if (error) return error;
 
   const url = new URL(request.url);
@@ -84,11 +85,12 @@ export async function GET(request: Request) {
       take: pageSize,
       include: {
         customer: { select: { id: true, name: true, phone: true, wechat: true } },
-        owner: { select: { id: true, displayName: true } },
       },
     }),
     prisma.lead.count({ where }),
   ]);
+
+  const nameMap = await userNamesByIds(rows.map((l) => l.ownerId));
 
   return ok({
     items: rows.map((l) => ({
@@ -99,7 +101,7 @@ export async function GET(request: Request) {
       customerId: l.customerId,
       customerName: l.customer.name,
       ownerId: l.ownerId,
-      ownerName: l.owner?.displayName ?? null,
+      ownerName: l.ownerId ? (nameMap.get(l.ownerId) ?? null) : null,
       nextFollowUpAt: l.nextFollowUpAt,
       updatedAt: l.updatedAt,
       createdAt: l.createdAt,
@@ -114,7 +116,7 @@ export async function GET(request: Request) {
  * POST /api/v1/leads —— 创建线索
  */
 export async function POST(request: Request) {
-  const { user, error } = await requireUser();
+  const { user, space, prisma, error } = await requireSpace();
   if (error) return error;
 
   const parsed = LeadCreateBody.safeParse(await request.json().catch(() => null));
@@ -140,12 +142,12 @@ export async function POST(request: Request) {
   }
 
   if (b.ownerId) {
-    const owner = await prisma.user.findFirst({
-      where: { id: b.ownerId, status: "ACTIVE" },
+    const owner = await master.spaceMember.findFirst({
+      where: { spaceId: space.id, userId: b.ownerId, user: { status: "ACTIVE" } },
       select: { id: true },
     });
     if (!owner) {
-      return fail(BizErrorCode.ParamError, "负责人不存在或已停用");
+      return fail(BizErrorCode.ParamError, "负责人须为空间内启用成员");
     }
   }
 

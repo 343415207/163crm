@@ -1,6 +1,5 @@
-import { prisma } from "@/lib/prisma";
 import { ok, fail, BizErrorCode } from "@/lib/api/http";
-import { requireUser } from "@/lib/auth/server";
+import { requireSpace } from "@/lib/auth/server";
 import { UpdateRecommendationBody } from "@/lib/schemas/lead-product";
 
 export const dynamic = "force-dynamic";
@@ -12,7 +11,7 @@ export async function PATCH(
   request: Request,
   ctx: { params: Promise<{ id: string; productId: string }> },
 ) {
-  const { user, error } = await requireUser();
+  const { user, prisma, error } = await requireSpace();
   if (error) return error;
 
   const { id, productId } = await ctx.params;
@@ -50,7 +49,7 @@ export async function DELETE(
   _request: Request,
   ctx: { params: Promise<{ id: string; productId: string }> },
 ) {
-  const { user, error } = await requireUser();
+  const { user, prisma, error } = await requireSpace();
   if (error) return error;
 
   const { id, productId } = await ctx.params;
