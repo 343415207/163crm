@@ -191,7 +191,7 @@ export default function LeadDetailPage() {
         <Link href="/leads">
           <Button icon={<ArrowLeftOutlined />}>返回</Button>
         </Link>
-        <Typography.Title level={4} style={{ margin: 0 }}>
+        <Typography.Title level={4} style={{ margin: 0 }} className="font-display">
           {lead.title}
         </Typography.Title>
         <LeadTypeTag type={lead.type} />
