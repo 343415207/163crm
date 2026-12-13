@@ -122,34 +122,6 @@ export default function LeadDetailPage() {
     return all.filter((s) => s !== lead.status && canTransition(lead.type as LeadType, lead.status, s));
   }, [lead]);
 
-  async function changeStatus(status: string) {
-    try {
-      await apiPost(`/api/v1/leads/${params.id}/status`, { status });
-      message.success(`已流转至「${STATUS_LABELS[status]}」`);
-      load();
-    } catch (e) {
-      message.error(e instanceof ApiError ? e.message : "流转失败");
-    }
-  }
-
-  async function addFollowUp() {
-    const v = await fuForm.validateFields();
-    try {
-      await apiPost(`/api/v1/leads/${params.id}/follow-ups`, {
-        contactType: v.contactType,
-        content: v.content,
-        customerFeedback: v.customerFeedback || undefined,
-        nextFollowUpAt: v.nextFollowUpAt ? v.nextFollowUpAt.toISOString() : null,
-      });
-      message.success("跟进已记录");
-      setFuOpen(false);
-      fuForm.resetFields();
-      load();
-    } catch (e) {
-      message.error(e instanceof ApiError ? e.message : "记录失败");
-    }
-  }
-
   async function searchProducts(q: string) {
     const resp = await apiGet<{ items: { id: string; name: string; server: string | null; level: number | null }[] }>(
       `/api/v1/products?pageSize=20${q ? `&q=${encodeURIComponent(q)}` : ""}`,
@@ -177,6 +149,34 @@ export default function LeadDetailPage() {
       load();
     } catch (e) {
       message.error(e instanceof ApiError ? e.message : "操作失败");
+    }
+  }
+
+  async function addFollowUp() {
+    const v = await fuForm.validateFields();
+    try {
+      await apiPost(`/api/v1/leads/${params.id}/follow-ups`, {
+        contactType: v.contactType,
+        content: v.content,
+        customerFeedback: v.customerFeedback || undefined,
+        nextFollowUpAt: v.nextFollowUpAt ? v.nextFollowUpAt.toISOString() : null,
+        ...(v.leadStatus ? { leadStatus: v.leadStatus } : {}),
+      });
+      // 推荐商品状态调整（独立调用，逐个更新有变化项）
+      if (v.productStatuses) {
+        for (const r of recommendations) {
+          const next = v.productStatuses[r.productId];
+          if (next && next !== r.status) {
+            await apiPatch(`/api/v1/leads/${params.id}/products/${r.productId}`, { status: next });
+          }
+        }
+      }
+      message.success("跟进已记录");
+      setFuOpen(false);
+      fuForm.resetFields();
+      load();
+    } catch (e) {
+      message.error(e instanceof ApiError ? e.message : "记录失败");
     }
   }
 
@@ -242,15 +242,6 @@ export default function LeadDetailPage() {
         <LeadTypeTag type={lead.type} />
         <LeadStatusTag status={lead.status} labels={STATUS_LABELS} />
         <span style={{ flex: 1 }} />
-        {nextStatuses.length > 0 && (
-          <Select
-            placeholder="流转状态…"
-            style={{ width: 150 }}
-            value={null}
-            onChange={changeStatus}
-            options={nextStatuses.map((s) => ({ value: s, label: STATUS_LABELS[s] }))}
-          />
-        )}
         <Button
           icon={<PlusOutlined />}
           onClick={() => {
@@ -269,6 +260,9 @@ export default function LeadDetailPage() {
         {/* 一、线索信息 */}
         <Card title="线索信息" size="small">
           <Descriptions column={{ xs: 1, sm: 2, md: 3 }} size="small">
+            <Descriptions.Item label="状态">
+              <LeadStatusTag status={lead.status} labels={STATUS_LABELS} />
+            </Descriptions.Item>
             <Descriptions.Item label="客户">
               <Link href={`/customers/${lead.customer.id}`}>{lead.customer.name}</Link>
             </Descriptions.Item>
@@ -309,18 +303,6 @@ export default function LeadDetailPage() {
               renderItem={(r) => (
                 <List.Item
                   actions={[
-                    <Select
-                      key="s"
-                      size="small"
-                      variant="borderless"
-                      value={r.status}
-                      onChange={async (status) => {
-                        await apiPatch(`/api/v1/leads/${params.id}/products/${r.productId}`, { status });
-                        load();
-                      }}
-                      options={LEAD_PRODUCT_STATUSES.map((s) => ({ value: s, label: LEAD_PRODUCT_STATUS_LABELS[s] }))}
-                      style={{ width: 110 }}
-                    />,
                     <a
                       key="d"
                       style={{ color: c.cinnabar }}
@@ -424,13 +406,14 @@ export default function LeadDetailPage() {
         </Card>
       </div>
 
-      {/* 功能弹窗：记录跟进 */}
+      {/* 功能弹窗：记录跟进（含状态流转与推荐反馈） */}
       <Modal
         title="记录跟进"
         open={fuOpen}
         onOk={addFollowUp}
         onCancel={() => setFuOpen(false)}
         destroyOnClose
+        width={520}
       >
         <Form form={fuForm} layout="vertical" style={{ marginTop: 16 }}>
           <Space wrap>
@@ -443,6 +426,16 @@ export default function LeadDetailPage() {
             <Form.Item name="nextFollowUpAt" label="下次跟进时间">
               <DatePicker showTime style={{ width: 210 }} placeholder="可清空" />
             </Form.Item>
+            {nextStatuses.length > 0 && (
+              <Form.Item name="leadStatus" label="线索状态">
+                <Select
+                  allowClear
+                  placeholder="不变"
+                  style={{ width: 130 }}
+                  options={nextStatuses.map((s) => ({ value: s, label: STATUS_LABELS[s] }))}
+                />
+              </Form.Item>
+            )}
           </Space>
           <Form.Item
             name="content"
@@ -454,6 +447,41 @@ export default function LeadDetailPage() {
           <Form.Item name="customerFeedback" label="客户反馈">
             <Input placeholder="客户怎么说（选填）" />
           </Form.Item>
+
+          {isPurchase && recommendations.length > 0 && (
+            <Form.Item label="推荐商品反馈（按需调整）" style={{ marginBottom: 0 }}>
+              {recommendations.map((r) => (
+                <div
+                  key={r.productId}
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    gap: 8,
+                    padding: "6px 0",
+                  }}
+                >
+                  <span style={{ fontSize: 13, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                    {r.product.name}
+                  </span>
+                  <Form.Item
+                    name={["productStatuses", r.productId]}
+                    initialValue={r.status}
+                    noStyle
+                  >
+                    <Select
+                      size="small"
+                      style={{ width: 116 }}
+                      options={LEAD_PRODUCT_STATUSES.map((s) => ({
+                        value: s,
+                        label: LEAD_PRODUCT_STATUS_LABELS[s],
+                      }))}
+                    />
+                  </Form.Item>
+                </div>
+              ))}
+            </Form.Item>
+          )}
         </Form>
       </Modal>
 

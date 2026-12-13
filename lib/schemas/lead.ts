@@ -30,4 +30,6 @@ export const FollowUpCreateBody = z.object({
   customerFeedback: z.string().max(5000).optional().or(z.literal("")),
   /** 传值=设置，传 null=清空，缺省=保持不变 */
   nextFollowUpAt: z.string().datetime({ offset: true }).nullable().optional(),
+  /** 可选：本次沟通同步流转线索状态（校验状态机） */
+  leadStatus: z.string().optional(),
 });

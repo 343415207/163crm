@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { ok, fail, BizErrorCode } from "@/lib/api/http";
 import { requireUser } from "@/lib/auth/server";
 import { FollowUpCreateBody } from "@/lib/schemas/lead";
+import { canTransition, STATUS_LABELS, type LeadType } from "@/lib/leads/status";
 
 export const dynamic = "force-dynamic";
 
@@ -63,7 +64,7 @@ export async function POST(request: Request, ctx: { params: Promise<{ id: string
   const { id } = await ctx.params;
   const lead = await prisma.lead.findFirst({
     where: { id, deletedAt: null },
-    select: { id: true, nextFollowUpAt: true },
+    select: { id: true, nextFollowUpAt: true, type: true, status: true },
   });
   if (!lead) return fail(BizErrorCode.NotFound, "线索不存在");
 
@@ -72,6 +73,18 @@ export async function POST(request: Request, ctx: { params: Promise<{ id: string
     return fail(BizErrorCode.ParamError, parsed.error.issues[0]?.message ?? "参数错误");
   }
   const b = parsed.data;
+
+  // 可选：同步流转线索状态（按状态机校验）
+  let nextStatus: string | null = null;
+  if (b.leadStatus) {
+    if (b.leadStatus === lead.status) {
+      return fail(BizErrorCode.ParamError, "线索已处于该状态");
+    }
+    if (!canTransition(lead.type as LeadType, lead.status, b.leadStatus)) {
+      return fail(BizErrorCode.ParamError, `不允许流转为 ${STATUS_LABELS[b.leadStatus] ?? b.leadStatus}`);
+    }
+    nextStatus = b.leadStatus;
+  }
 
   // 解析下次跟进时间语义
   let resolved: Date | null = lead.nextFollowUpAt;
@@ -92,11 +105,20 @@ export async function POST(request: Request, ctx: { params: Promise<{ id: string
         createdById: user.id,
       },
     });
-    // 同事务更新线索计划时间；写回同值以保证 updatedAt 活跃度刷新
+    // 同事务更新线索计划时间与可选状态；写回同值以保证 updatedAt 活跃度刷新
     await tx.lead.update({
       where: { id },
-      data: { nextFollowUpAt: resolved, updatedById: user.id },
+      data: {
+        nextFollowUpAt: resolved,
+        ...(nextStatus ? { status: nextStatus } : {}),
+        updatedById: user.id,
+      },
     });
+    if (nextStatus) {
+      await tx.leadStatusLog.create({
+        data: { leadId: id, fromStatus: lead.status, toStatus: nextStatus, createdById: user.id },
+      });
+    }
     return fu;
   });
 
