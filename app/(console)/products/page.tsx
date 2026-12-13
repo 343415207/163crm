@@ -50,6 +50,17 @@ export default function ProductsPage() {
   const [modalOpen, setModalOpen] = useState(false);
   const [form] = Form.useForm();
 
+  // 支持从 URL 初始化筛选（工作台状态分布直达）
+  useEffect(() => {
+    const sp = new URLSearchParams(window.location.search);
+    const init: { q?: string; server?: string; school?: string; status?: string } = {};
+    if (sp.get("q")) init.q = sp.get("q") ?? undefined;
+    if (sp.get("server")) init.server = sp.get("server") ?? undefined;
+    if (sp.get("school")) init.school = sp.get("school") ?? undefined;
+    if (sp.get("status")) init.status = sp.get("status") ?? undefined;
+    if (Object.keys(init).length > 0) setFilters(init);
+  }, []);
+
   const load = useCallback(
     async (page = 1) => {
       setLoading(true);

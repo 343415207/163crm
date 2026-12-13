@@ -20,7 +20,7 @@ export async function GET(request: Request) {
   const { startUtcMs, endUtcMs } = localDayRangeUtc(date, tzOffsetMinutes);
 
   const activeStatuses = [...ACTIVE_STATUSES.PURCHASE, ...ACTIVE_STATUSES.SALE];
-  const [today, overdue, activePurchase, activeSale, recentLeads, productCounts] = await Promise.all([
+  const [today, overdue, activePurchase, activeSale, recentLeads, productCounts, leadGroups] = await Promise.all([
     prisma.lead.count({
       where: {
         deletedAt: null,
@@ -60,6 +60,11 @@ export async function GET(request: Request) {
       where: { deletedAt: null },
       _count: { _all: true },
     }),
+    prisma.lead.groupBy({
+      by: ["type", "status"],
+      where: { deletedAt: null },
+      _count: { _all: true },
+    }),
   ]);
 
   const productCountMap: Record<string, number> = {
@@ -73,10 +78,17 @@ export async function GET(request: Request) {
     productCountMap[g.status] = g._count._all;
   }
 
+  // 线索状态分布（按类型，未出现的状态补 0）
+  const leadStatusCounts: Record<string, Record<string, number>> = { PURCHASE: {}, SALE: {} };
+  for (const g of leadGroups) {
+    leadStatusCounts[g.type][g.status] = g._count._all;
+  }
+
   return ok({
     date: date ?? null,
     followUps: { today, overdue },
     activeLeads: { PURCHASE: activePurchase, SALE: activeSale },
+    leadStatusCounts,
     recentLeads: recentLeads.map((l) => ({
       id: l.id,
       type: l.type,
