@@ -10,7 +10,7 @@
 
 ## 1. DNS
 
-在域名服务商处为 `163.songguoren.site` 添加 A 记录 → 服务器公网 IP（若已有泛解析 `*.songguoren.com` 可跳过）。
+在域名服务商处为 `163.songguoren.site` 添加 A 记录 → 服务器公网 IP（若已有泛解析 `*.songguoren.site` 可跳过）。
 
 验证：`ping 163.songguoren.site` 解析到服务器 IP。
 
