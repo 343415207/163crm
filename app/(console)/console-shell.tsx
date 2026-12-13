@@ -46,31 +46,64 @@ export function ConsoleShell({
 
   return (
     <Layout style={{ minHeight: "100vh" }}>
-      <Sider theme="dark" width={200}>
+      <Sider theme="dark" width={208}>
         <div
           style={{
-            color: "#F3E9D2",
-            fontFamily: '"Kaiti SC", "STKaiti", "KaiTi", serif',
-            fontSize: 26,
-            fontWeight: 700,
-            letterSpacing: 3,
-            textAlign: "center",
-            padding: "20px 0",
-            borderBottom: "1px solid rgba(243,233,210,0.15)",
+            display: "flex",
+            alignItems: "center",
+            gap: 10,
+            padding: "18px 18px 16px",
+            borderBottom: "1px solid rgba(243,233,210,0.1)",
           }}
         >
-          梦号坊
+          <span className="seal" style={{ width: 34, height: 34, fontSize: 17 }}>
+            梦
+          </span>
+          <span>
+            <span
+              className="font-display"
+              style={{
+                display: "block",
+                color: "#F3E9D2",
+                fontSize: 19,
+                fontWeight: 700,
+                letterSpacing: 3,
+                lineHeight: 1.2,
+              }}
+            >
+              梦号坊
+            </span>
+            <span style={{ fontSize: 10, color: "#8C8378", letterSpacing: 1 }}>
+              梦幻西游 · 账号台账
+            </span>
+          </span>
         </div>
         <Menu
+          className="side-menu"
           theme="dark"
           mode="inline"
           selectedKeys={[selected]}
           onClick={({ key }) => router.push(key)}
           items={items}
         />
+        <div
+          style={{
+            position: "absolute",
+            bottom: 16,
+            left: 0,
+            right: 0,
+            textAlign: "center",
+            fontSize: 10,
+            color: "#5C544A",
+            letterSpacing: 2,
+          }}
+        >
+          一号一档 · 往来皆记
+        </div>
       </Sider>
       <Layout>
         <Header
+          className="console-header"
           style={{
             display: "flex",
             justifyContent: "flex-end",
@@ -90,7 +123,7 @@ export function ConsoleShell({
               ],
             }}
           >
-            <span style={{ color: "#F3E9D2", cursor: "pointer" }}>
+            <span style={{ color: "#7A7166", cursor: "pointer", fontSize: 13 }}>
               {user.displayName}（{user.role === "ADMIN" ? "管理员" : "运营"}）
             </span>
           </Dropdown>

@@ -1,3 +1,18 @@
+:root {
+  --font-display: "LXGW WenKai", "Kaiti SC", "STKaiti", "KaiTi", serif;
+  --ink: #3b3630;
+  --ink-2: #7a7166;
+  --ink-3: #a69c8d;
+  --line: #e0d6bf;
+  --line-2: #ede5d2;
+  --paper: #f5f0e4;
+  --paper-card: #fffdf8;
+  --night: #26221d;
+  --cinnabar: #a93226;
+  --gold: #c9a227;
+  --gold-deep: #8c6a1d;
+}
+
 html,
 body {
   margin: 0;
@@ -5,7 +20,123 @@ body {
 }
 
 body {
-  background: #f7f2e7;
-  color: #3b3a36;
+  background: var(--paper);
+  color: var(--ink);
   -webkit-font-smoothing: antialiased;
+}
+
+/* 宣纸纹理：极低透明度噪声，肉眼难辨但有质感 */
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 9999;
+  opacity: 0.028;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* 展示字体（标题/Logo/大字） */
+.font-display {
+  font-family: var(--font-display);
+}
+
+/* 等宽表格数字：金额/统计 */
+.num {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum";
+}
+
+/* 细滚动条 */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-thumb {
+  background: #d8cdb4;
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #c4b795;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* —— 侧栏菜单：金色左指示条 —— */
+.side-menu .ant-menu-item-selected {
+  position: relative;
+}
+.side-menu .ant-menu-item-selected::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 3px;
+  height: 18px;
+  border-radius: 2px;
+  background: var(--gold);
+}
+.side-menu .ant-menu-item {
+  transition: padding-inline 0.15s ease, color 0.15s ease;
+}
+.side-menu .ant-menu-item:hover {
+  padding-inline-left: 18px;
+}
+
+/* —— 顶栏：去色块化，发丝线分隔 —— */
+.ant-layout-header.console-header {
+  border-bottom: 1px solid var(--line-2);
+  background: transparent;
+}
+
+/* —— 高级卡片：金色发丝顶边 + hover 上浮 —— */
+.premium-card {
+  position: relative;
+  border-top: 2px solid var(--gold);
+  transition:
+    transform 0.15s ease,
+    box-shadow 0.15s ease;
+}
+.premium-card:hover {
+  transform: translateY(-2px);
+  box-shadow:
+    0 1px 2px rgba(59, 54, 48, 0.06),
+    0 6px 16px rgba(59, 54, 48, 0.08);
+}
+
+/* 双层柔和阴影（细边框代替重阴影） */
+.soft-shadow {
+  box-shadow:
+    0 1px 2px rgba(59, 54, 48, 0.05),
+    0 4px 12px rgba(59, 54, 48, 0.07);
+}
+
+/* 统计卡数值 */
+.stat-value {
+  font-size: 30px;
+  font-weight: 640;
+  line-height: 1.15;
+  letter-spacing: -0.5px;
+}
+
+/* 印章 */
+.seal {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--cinnabar);
+  color: #fff8e7;
+  font-family: var(--font-display);
+  border-radius: 5px;
+  box-shadow: inset 0 0 0 1.5px rgba(255, 248, 231, 0.35);
+}
+
+/* 统一过渡 */
+.ant-btn,
+.ant-card,
+.ant-tag,
+a {
+  transition: all 0.15s ease;
 }

@@ -1,55 +1,80 @@
 "use client";
 
 import { Tag } from "antd";
-import type { LeadType } from "@/lib/leads/status";
+import type { CSSProperties } from "react";
 
 /**
- * 状态标签（国风配色语义）
- * 出售中=鎏金、已售出=朱红、已预定=黛蓝、已下架=墨灰 等
+ * 状态标签：描线胶囊风（细边框 + 极淡底），弃用默认大色块
+ * 配色为传统色语义：朱砂=成交、鎏金=在售/议价、黛蓝=预定/沟通、青碧=意向、墨灰=闲置
  */
 
-const LEAD_TAG_COLORS: Record<string, string> = {
-  NEW: "default",
-  DISCUSSING: "processing",
-  RECOMMENDING: "cyan",
-  NEGOTIATING: "orange",
-  WON: "red",
-  COLLECTING_INFO: "processing",
-  ACQUIRED: "red",
-  PAUSED: "default",
-  LOST: "default",
+const LEAD_COLORS: Record<string, string> = {
+  NEW: "#7A7166",
+  DISCUSSING: "#4A6B8A",
+  RECOMMENDING: "#2E6E5E",
+  NEGOTIATING: "#8C6A1D",
+  WON: "#A93226",
+  COLLECTING_INFO: "#4A6B8A",
+  ACQUIRED: "#A93226",
+  PAUSED: "#A69C8D",
+  LOST: "#A69C8D",
 };
 
-const PRODUCT_TAG_COLORS: Record<string, string> = {
-  PENDING: "default",
-  FOR_SALE: "gold",
-  RESERVED: "blue",
-  SOLD: "red",
-  OFF_SHELF: "default",
+const PRODUCT_COLORS: Record<string, string> = {
+  PENDING: "#7A7166",
+  FOR_SALE: "#8C6A1D",
+  RESERVED: "#4A6B8A",
+  SOLD: "#A93226",
+  OFF_SHELF: "#A69C8D",
 };
 
-const REC_TAG_COLORS: Record<string, string> = {
-  RECOMMENDED: "default",
-  INTERESTED: "cyan",
-  NOT_INTERESTED: "default",
-  NEGOTIATING: "orange",
-  DEALT: "red",
+const REC_COLORS: Record<string, string> = {
+  RECOMMENDED: "#7A7166",
+  INTERESTED: "#2E6E5E",
+  NOT_INTERESTED: "#A69C8D",
+  NEGOTIATING: "#8C6A1D",
+  DEALT: "#A93226",
 };
+
+function pill(color: string | undefined): CSSProperties {
+  if (!color) return {};
+  return {
+    color,
+    borderColor: `${color}66`,
+    background: `${color}12`,
+    borderRadius: 999,
+    fontSize: 12,
+    paddingInline: 9,
+    marginInlineEnd: 0,
+  };
+}
 
 export function LeadTypeTag({ type }: { type: string }) {
   return type === "PURCHASE" ? (
-    <Tag color="volcano">购买</Tag>
+    <Tag style={pill("#A93226")}>购买</Tag>
   ) : (
-    <Tag color="green">售卖</Tag>
+    <Tag style={pill("#2E6E5E")}>售卖</Tag>
   );
 }
 
-export function LeadStatusTag({ status, labels }: { status: string; labels: Record<string, string> }) {
-  return <Tag color={LEAD_TAG_COLORS[status] ?? "default"}>{labels[status] ?? status}</Tag>;
+export function LeadStatusTag({
+  status,
+  labels,
+}: {
+  status: string;
+  labels: Record<string, string>;
+}) {
+  return <Tag style={pill(LEAD_COLORS[status])}>{labels[status] ?? status}</Tag>;
 }
 
-export function ProductStatusTag({ status, labels }: { status: string; labels: Record<string, string> }) {
-  return <Tag color={PRODUCT_TAG_COLORS[status] ?? "default"}>{labels[status] ?? status}</Tag>;
+export function ProductStatusTag({
+  status,
+  labels,
+}: {
+  status: string;
+  labels: Record<string, string>;
+}) {
+  return <Tag style={pill(PRODUCT_COLORS[status])}>{labels[status] ?? status}</Tag>;
 }
 
 export function RecommendationStatusTag({
@@ -59,11 +84,9 @@ export function RecommendationStatusTag({
   status: string;
   labels: Record<string, string>;
 }) {
-  return <Tag color={REC_TAG_COLORS[status] ?? "default"}>{labels[status] ?? status}</Tag>;
+  return <Tag style={pill(REC_COLORS[status])}>{labels[status] ?? status}</Tag>;
 }
 
 export function leadTypeLabel(type: string) {
   return type === "PURCHASE" ? "购买" : "售卖";
 }
-
-export type { LeadType };
