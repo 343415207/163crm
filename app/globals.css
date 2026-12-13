@@ -8,6 +8,7 @@
   --paper: #f5f0e4;
   --paper-panel: #f8f4e9;
   --paper-card: #fffdf8;
+  --side: #f0e9d9;
   --night: #26221d;
   --cinnabar: #a93226;
   --gold: #c9a227;
@@ -64,7 +65,10 @@ body::after {
   background: transparent;
 }
 
-/* —— 侧栏菜单：金色左指示条 —— */
+/* —— 侧栏（纸色）：发丝线分隔 + 朱砂选中指示 —— */
+.paper-sider {
+  border-right: 1px solid var(--line-2);
+}
 .side-menu .ant-menu-item-selected {
   position: relative;
 }
@@ -77,7 +81,7 @@ body::after {
   width: 3px;
   height: 18px;
   border-radius: 2px;
-  background: var(--gold);
+  background: var(--cinnabar);
 }
 .side-menu .ant-menu-item {
   transition: padding-inline 0.15s ease, color 0.15s ease;

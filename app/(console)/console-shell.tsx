@@ -26,7 +26,7 @@ function BrandLockup({ compact = false }: { compact?: boolean }) {
         alignItems: "center",
         gap: 10,
         padding: compact ? "14px 16px" : "18px 18px 16px",
-        borderBottom: "1px solid rgba(243,233,210,0.1)",
+        borderBottom: `1px solid ${c.line2}`,
       }}
     >
       <span className="seal" style={{ width: 34, height: 34, fontSize: 17 }}>
@@ -37,7 +37,7 @@ function BrandLockup({ compact = false }: { compact?: boolean }) {
           className="font-display"
           style={{
             display: "block",
-            color: c.nightText,
+            color: c.ink,
             fontSize: 19,
             fontWeight: 700,
             letterSpacing: 3,
@@ -46,7 +46,7 @@ function BrandLockup({ compact = false }: { compact?: boolean }) {
         >
           梦号坊
         </span>
-        <span style={{ fontSize: 10, color: "#8C8378", letterSpacing: 1 }}>
+        <span style={{ fontSize: 10, color: c.ink3, letterSpacing: 1 }}>
           梦幻西游 · 账号台账
         </span>
       </span>
@@ -90,7 +90,6 @@ export function ConsoleShell({
   const navMenu = (
     <Menu
       className="side-menu"
-      theme="dark"
       mode="inline"
       selectedKeys={[selected]}
       onClick={({ key }) => {
@@ -104,7 +103,7 @@ export function ConsoleShell({
   return (
     <Layout style={{ minHeight: "100vh" }}>
       {!isMobile && (
-        <Sider theme="dark" width={208}>
+        <Sider width={208} className="paper-sider">
           <BrandLockup />
           {navMenu}
           <div
@@ -115,7 +114,7 @@ export function ConsoleShell({
               right: 0,
               textAlign: "center",
               fontSize: 10,
-              color: "#5C544A",
+              color: c.ink3,
               letterSpacing: 2,
             }}
           >
@@ -128,7 +127,7 @@ export function ConsoleShell({
         open={drawerOpen}
         onClose={() => setDrawerOpen(false)}
         width={224}
-        styles={{ body: { padding: 0, background: c.night } }}
+        styles={{ body: { padding: 0, background: c.side } }}
         closable={false}
       >
         <BrandLockup compact />

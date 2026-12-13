@@ -21,9 +21,10 @@ export const palette = {
   paper: "#F5F0E4", // 页面底（宣纸）
   paperPanel: "#F8F4E9", // 面板底
   card: "#FFFDF8", // 容器底
-  night: "#26221D", // 侧栏深墨
-  nightText: "#F3E9D2", // 侧栏亮字
-  nightTextMuted: "#B5AA93", // 侧栏次亮字
+  side: "#F0E9D9", // 侧栏底（宣纸深一档，导航退后、不衬黄主区）
+  night: "#26221D", // 深墨（留作品牌点缀）
+  nightText: "#F3E9D2", // 深底亮字
+  nightTextMuted: "#B5AA93", // 深底次亮字
 
   // 品牌
   cinnabar: "#A93226", // 朱砂
