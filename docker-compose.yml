@@ -70,5 +70,24 @@ services:
       start_period: 15s
     restart: unless-stopped
 
+  phpmyadmin:
+    image: phpmyadmin:5.2
+    environment:
+      PMA_HOST: db
+      PMA_PORT: 3306
+      PMA_USER: 163crm
+      PMA_PASSWORD: ${MYSQL_PASSWORD:-163crm_dev}
+      # 导入大备份文件用（同时影响 upload_max_filesize / post_max_size）
+      UPLOAD_LIMIT: 512M
+    volumes:
+      - ./docker/phpmyadmin/config.user.inc.php:/etc/phpmyadmin/config.user.inc.php:ro
+    ports:
+      # 只绑本机回环，经 SSH 隧道访问，不对公网暴露
+      - "127.0.0.1:${PMA_PORT:-16301}:80"
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
 volumes:
   mysql_data:

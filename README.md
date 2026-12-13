@@ -48,6 +48,14 @@ docker compose ps   # app 与 db 均为 healthy 即成功
 | `npm run lint` / `npm run format` | 代码检查 / 格式化 |
 | `docker compose config` | 校验编排文件 |
 | `docker compose exec db mysqladmin ping` | 数据库连通性 |
+| phpMyAdmin | `http://localhost:16301`（仅本机回环；服务器上经 SSH 隧道访问） |
+
+### phpMyAdmin 说明
+
+- 已随 Compose 启动（`docker/phpmyadmin/config.user.inc.php` 定制）：界面默认简体中文、连接字符集 utf8mb4、会话 4 小时
+- 中文不乱码的三层保障：MySQL 服务端 utf8mb4（compose 启动参数）+ 建库显式 utf8mb4（含每个空间库）+ phpMyAdmin 连接 utf8mb4
+- 凭据自动取 `.env` 的 `MYSQL_PASSWORD`；导入大备份时 `UPLOAD_LIMIT=512M` 已放宽
+- 服务器访问（不对公网暴露）：`ssh -L 16301:127.0.0.1:16301 <server>` 后打开 `http://localhost:16301`
 
 ## 数据备份与恢复
 

@@ -133,6 +133,10 @@ git pull && docker compose up -d --build
 
 # 看日志
 docker compose logs -f app --tail 100
+
+# 数据库后台（phpMyAdmin，只绑回环，经 SSH 隧道访问）
+ssh -L 16301:127.0.0.1:16301 <服务器>
+# 然后本机打开 http://localhost:16301（中文界面，utf8mb4 全链路）
 ```
 
 ## 安全要点
