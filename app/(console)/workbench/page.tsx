@@ -3,16 +3,10 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Card, Col, Row, Skeleton, Typography } from "antd";
-import {
-  ClockCircleOutlined,
-  WarningOutlined,
-  ShopOutlined,
-  DollarOutlined,
-} from "@ant-design/icons";
+import { ShoppingCartOutlined, AimOutlined, ShopOutlined } from "@ant-design/icons";
 import { apiGet, tzOffset } from "@/lib/api-client";
 import { STATUS_LABELS } from "@/lib/leads/status";
-import { PRODUCT_STATUS_LABELS } from "@/lib/products/status";
-import { LeadTypeTag, LeadStatusTag, ProductStatusTag } from "@/lib/ui/status-tags";
+import { LeadTypeTag, LeadStatusTag } from "@/lib/ui/status-tags";
 import { CloudEmpty } from "@/lib/ui/empty";
 import { PageHeader } from "@/lib/ui/page-header";
 import { StatCard } from "@/lib/ui/stat-card";
@@ -20,6 +14,7 @@ import { palette as c } from "@/lib/ui/tokens";
 
 interface DashboardData {
   followUps: { today: number; overdue: number };
+  activeLeads: { PURCHASE: number; SALE: number };
   recentLeads: Array<{
     id: string;
     type: string;
@@ -45,8 +40,8 @@ export default function WorkbenchPage() {
   if (!data) {
     return (
       <Row gutter={[16, 16]}>
-        {[0, 1, 2, 3].map((i) => (
-          <Col key={i} xs={12} md={6}>
+        {[0, 1, 2].map((i) => (
+          <Col key={i} xs={12} md={8}>
             <Card styles={{ body: { padding: 20 } }}>
               <Skeleton active paragraph={{ rows: 1 }} title={{ width: "40%" }} />
             </Card>
@@ -64,43 +59,50 @@ export default function WorkbenchPage() {
 
   return (
     <div>
-      <PageHeader brand title="坊市总览" subtitle={today} />
+      <PageHeader
+        brand
+        title="坊市总览"
+        subtitle={today}
+        extra={
+          <span style={{ fontSize: 12, display: "inline-flex", gap: 12 }}>
+            <Link href="/leads?due=today" style={{ color: c.ink2 }}>
+              今日待跟进 <span className="num">{data.followUps.today}</span>
+            </Link>
+            {data.followUps.overdue > 0 && (
+              <Link href="/leads?due=overdue" style={{ color: c.cinnabar }}>
+                逾期 <span className="num">{data.followUps.overdue}</span>
+              </Link>
+            )}
+          </span>
+        }
+      />
       <Row gutter={[16, 16]}>
-        <Col xs={12} md={6}>
+        <Col xs={24} md={8}>
           <StatCard
-            label="今日待跟进"
-            value={data.followUps.today}
-            icon={<ClockCircleOutlined />}
-            color={c.goldDeep}
-          />
-        </Col>
-        <Col xs={12} md={6}>
-          <StatCard
-            label="逾期待跟进"
-            value={data.followUps.overdue}
-            icon={<WarningOutlined />}
-            color={c.cinnabar}
-            alarm
-          />
-        </Col>
-        <Col xs={12} md={6}>
-          <StatCard
-            label="出售中商品"
-            value={data.productCounts.FOR_SALE}
-            icon={<ShopOutlined />}
+            label="进行中购买线索"
+            value={data.activeLeads.PURCHASE}
+            icon={<ShoppingCartOutlined />}
             color={c.jade}
           />
         </Col>
-        <Col xs={12} md={6}>
+        <Col xs={24} md={8}>
           <StatCard
-            label="已售出商品"
-            value={data.productCounts.SOLD}
-            icon={<DollarOutlined />}
+            label="进行中售卖线索"
+            value={data.activeLeads.SALE}
+            icon={<AimOutlined />}
             color={c.blueDye}
           />
         </Col>
+        <Col xs={24} md={8}>
+          <StatCard
+            label="售卖中商品"
+            value={data.productCounts.FOR_SALE}
+            icon={<ShopOutlined />}
+            color={c.goldDeep}
+          />
+        </Col>
 
-        <Col xs={24} md={14}>
+        <Col span={24}>
           <Card title="近期线索" styles={{ body: { paddingTop: 4, paddingBottom: 8 } }}>
             {data.recentLeads.length === 0 ? (
               <CloudEmpty text="暂无线索，去「线索」录第一单生意" />
@@ -134,32 +136,6 @@ export default function WorkbenchPage() {
                 </div>
               ))
             )}
-          </Card>
-        </Col>
-        <Col xs={24} md={10}>
-          <Card title="商品台账" styles={{ body: { paddingTop: 12 } }}>
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 4 }}>
-              {Object.entries(PRODUCT_STATUS_LABELS).map(([k]) => (
-                <div
-                  key={k}
-                  style={{
-                    display: "flex",
-                    justifyContent: "space-between",
-                    alignItems: "center",
-                    padding: "8px 4px",
-                    borderBottom: `1px solid ${c.rowLine}`,
-                  }}
-                >
-                  <ProductStatusTag status={k} labels={PRODUCT_STATUS_LABELS} />
-                  <span className="num" style={{ fontWeight: 620, fontSize: 17 }}>
-                    {data.productCounts[k] ?? 0}
-                  </span>
-                </div>
-              ))}
-            </div>
-            <div style={{ marginTop: 14, color: c.ink3, fontSize: 12, letterSpacing: 2 }}>
-              藏品五库 · 一览无余
-            </div>
           </Card>
         </Col>
       </Row>

@@ -56,6 +56,17 @@ export default function LeadsPage() {
   const [customers, setCustomers] = useState<{ value: string; label: string }[]>([]);
   const [form] = Form.useForm();
 
+  // 支持从 URL 初始化筛选（工作台「今日/逾期」入口直达）
+  useEffect(() => {
+    const sp = new URLSearchParams(window.location.search);
+    const init: { type?: string; status?: string; due?: string; q?: string } = {};
+    if (sp.get("type")) init.type = sp.get("type") ?? undefined;
+    if (sp.get("status")) init.status = sp.get("status") ?? undefined;
+    if (sp.get("due")) init.due = sp.get("due") ?? undefined;
+    if (sp.get("q")) init.q = sp.get("q") ?? undefined;
+    if (Object.keys(init).length > 0) setFilters(init);
+  }, []);
+
   const load = useCallback(
     async (page = 1) => {
       setLoading(true);

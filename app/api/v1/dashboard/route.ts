@@ -20,7 +20,7 @@ export async function GET(request: Request) {
   const { startUtcMs, endUtcMs } = localDayRangeUtc(date, tzOffsetMinutes);
 
   const activeStatuses = [...ACTIVE_STATUSES.PURCHASE, ...ACTIVE_STATUSES.SALE];
-  const [today, overdue, recentLeads, productCounts] = await Promise.all([
+  const [today, overdue, activePurchase, activeSale, recentLeads, productCounts] = await Promise.all([
     prisma.lead.count({
       where: {
         deletedAt: null,
@@ -34,6 +34,12 @@ export async function GET(request: Request) {
         status: { in: activeStatuses },
         nextFollowUpAt: { lt: new Date(startUtcMs) },
       },
+    }),
+    prisma.lead.count({
+      where: { deletedAt: null, type: "PURCHASE", status: { in: [...ACTIVE_STATUSES.PURCHASE] } },
+    }),
+    prisma.lead.count({
+      where: { deletedAt: null, type: "SALE", status: { in: [...ACTIVE_STATUSES.SALE] } },
     }),
     prisma.lead.findMany({
       where: { deletedAt: null },
@@ -70,6 +76,7 @@ export async function GET(request: Request) {
   return ok({
     date: date ?? null,
     followUps: { today, overdue },
+    activeLeads: { PURCHASE: activePurchase, SALE: activeSale },
     recentLeads: recentLeads.map((l) => ({
       id: l.id,
       type: l.type,
