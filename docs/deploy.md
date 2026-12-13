@@ -1,6 +1,6 @@
 # 梦号坊 生产部署手册（共用服务器 + 域名反代）
 
-适用场景：多人共用一台服务器，通过 Nginx 反向代理 + 域名对外（示例域名 `163.songguoren.com`）。
+适用场景：多人共用一台服务器，通过 Nginx 反向代理 + 域名对外（示例域名 `163.songguoren.site`）。
 
 核心原则：
 - 应用与数据库端口**只绑 127.0.0.1**，不与他人端口冲突、不对公网暴露
@@ -10,9 +10,9 @@
 
 ## 1. DNS
 
-在域名服务商处为 `163.songguoren.com` 添加 A 记录 → 服务器公网 IP（若已有泛解析 `*.songguoren.com` 可跳过）。
+在域名服务商处为 `163.songguoren.site` 添加 A 记录 → 服务器公网 IP（若已有泛解析 `*.songguoren.com` 可跳过）。
 
-验证：`ping 163.songguoren.com` 解析到服务器 IP。
+验证：`ping 163.songguoren.site` 解析到服务器 IP。
 
 ## 2. 服务器准备
 
@@ -80,7 +80,7 @@ sudo vim /etc/nginx/conf.d/163crm.conf
 ```nginx
 server {
     listen 80;
-    server_name 163.songguoren.com;
+    server_name 163.songguoren.site;
 
     location / {
         proxy_pass http://127.0.0.1:16300;  # 与 .env 的 APP_PORT 一致，独占端口防串台
@@ -100,22 +100,22 @@ server {
 ```bash
 sudo nginx -t && sudo systemctl reload nginx
 # 签发 HTTPS（certbot 自动改写配置）
-sudo certbot --nginx -d 163.songguoren.com
+sudo certbot --nginx -d 163.songguoren.site
 ```
 
 若服务器没有统一 Nginx：推荐装 Caddy（自动 HTTPS，两行配置），或与协作者约定统一用一台 Nginx。
 
 ## 6. 腾讯云 COS CORS
 
-浏览器从 `https://163.songguoren.com` 直传，需在桶 `mengu-1251481375` 的 CORS 规则中加入：
+浏览器从 `https://163.songguoren.site` 直传，需在桶 `mengu-1251481375` 的 CORS 规则中加入：
 
-- 来源：`https://163.songguoren.com`（开发期一并加 `http://localhost:3000`）
+- 来源：`https://163.songguoren.site`（开发期一并加 `http://localhost:3000`）
 - 方法：PUT, GET
 - 允许 Headers：`Content-Type`
 
 ## 7. 验收清单
 
-- [ ] `https://163.songguoren.com/api/health` 返回 `{"status":"ok","db":"ok"}`
+- [ ] `https://163.songguoren.site/api/health` 返回 `{"status":"ok","db":"ok"}`
 - [ ] 域名打开的是梦号坊登录页（若出现别人的应用 → 端口串台，换 APP_PORT 重部署）
 - [ ] 登录页国风视觉正常、登录成功
 - [ ] 工作台三行统计有数
