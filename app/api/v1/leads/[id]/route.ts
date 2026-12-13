@@ -27,10 +27,11 @@ export async function GET(_request: Request, ctx: { params: Promise<{ id: string
     include: {
       customer: { select: { id: true, name: true, phone: true, wechat: true } },
       owner: { select: { id: true, displayName: true } },
+      sourceProduct: { select: { id: true, name: true, status: true } },
       _count: { select: { followUps: true, leadProducts: true } },
     },
   });
-  return ok({ ...detail, _count: detail?._count });
+  return ok(detail);
 }
 
 /**

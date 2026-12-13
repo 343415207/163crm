@@ -1,0 +1,216 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import {
+  App,
+  Button,
+  Card,
+  Form,
+  Image,
+  Input,
+  InputNumber,
+  Modal,
+  Select,
+  Space,
+  Table,
+  Tag,
+} from "antd";
+import { PlusOutlined, SearchOutlined } from "@ant-design/icons";
+import { apiGet, apiPost, ApiError } from "@/lib/api-client";
+import { PRODUCT_STATUSES, PRODUCT_STATUS_LABELS } from "@/lib/products/status";
+import { ProductStatusTag } from "@/lib/ui/status-tags";
+
+interface ProductRow {
+  id: string;
+  name: string;
+  server: string | null;
+  school: string | null;
+  level: number | null;
+  characterName: string | null;
+  status: string;
+  sellingPrice: string | null;
+  coverImageUrl: string | null;
+  updatedAt: string;
+}
+
+interface ListResp {
+  items: ProductRow[];
+  page: number;
+  pageSize: number;
+  total: number;
+}
+
+export default function ProductsPage() {
+  const { message } = App.useApp();
+  const [data, setData] = useState<ListResp>({ items: [], page: 1, pageSize: 20, total: 0 });
+  const [loading, setLoading] = useState(false);
+  const [filters, setFilters] = useState<{ q?: string; server?: string; school?: string; status?: string }>({});
+  const [modalOpen, setModalOpen] = useState(false);
+  const [form] = Form.useForm();
+
+  const load = useCallback(
+    async (page = 1) => {
+      setLoading(true);
+      try {
+        const qs = new URLSearchParams({ page: String(page), pageSize: "20" });
+        if (filters.q) qs.set("q", filters.q);
+        if (filters.server) qs.set("server", filters.server);
+        if (filters.school) qs.set("school", filters.school);
+        if (filters.status) qs.set("status", filters.status);
+        setData(await apiGet<ListResp>(`/api/v1/products?${qs}`));
+      } finally {
+        setLoading(false);
+      }
+    },
+    [filters],
+  );
+
+  useEffect(() => {
+    load(1);
+  }, [load]);
+
+  async function submit() {
+    const v = await form.validateFields();
+    try {
+      await apiPost("/api/v1/products", v);
+      message.success("商品已创建，可继续上传图片");
+      setModalOpen(false);
+      form.resetFields();
+      load(1);
+    } catch (e) {
+      message.error(e instanceof ApiError ? e.message : "创建失败");
+    }
+  }
+
+  return (
+    <Card
+      title="商品"
+      extra={
+        <Button type="primary" icon={<PlusOutlined />} onClick={() => setModalOpen(true)}>
+          录入商品
+        </Button>
+      }
+    >
+      <Space wrap style={{ marginBottom: 16 }}>
+        <Input
+          allowClear
+          prefix={<SearchOutlined />}
+          placeholder="商品名 / 角色名 / 账号编号"
+          style={{ width: 220 }}
+          onPressEnter={(e) => setFilters((f) => ({ ...f, q: (e.target as HTMLInputElement).value }))}
+          onChange={(e) => !e.target.value && setFilters((f) => ({ ...f, q: undefined }))}
+        />
+        <Input
+          allowClear
+          placeholder="服务器"
+          style={{ width: 140 }}
+          onPressEnter={(e) => setFilters((f) => ({ ...f, server: (e.target as HTMLInputElement).value }))}
+          onChange={(e) => !e.target.value && setFilters((f) => ({ ...f, server: undefined }))}
+        />
+        <Input
+          allowClear
+          placeholder="门派"
+          style={{ width: 120 }}
+          onPressEnter={(e) => setFilters((f) => ({ ...f, school: (e.target as HTMLInputElement).value }))}
+          onChange={(e) => !e.target.value && setFilters((f) => ({ ...f, school: undefined }))}
+        />
+        <Select
+          allowClear
+          placeholder="状态"
+          style={{ width: 120 }}
+          options={PRODUCT_STATUSES.map((s) => ({ value: s, label: PRODUCT_STATUS_LABELS[s] }))}
+          onChange={(v) => setFilters((f) => ({ ...f, status: v }))}
+        />
+      </Space>
+      <Table<ProductRow>
+        rowKey="id"
+        loading={loading}
+        dataSource={data.items}
+        pagination={{
+          current: data.page,
+          pageSize: data.pageSize,
+          total: data.total,
+          showTotal: (t) => `共 ${t} 件`,
+          onChange: (p) => load(p),
+        }}
+        columns={[
+          {
+            title: "封面",
+            width: 72,
+            render: (_, row) =>
+              row.coverImageUrl ? (
+                <Image src={row.coverImageUrl} alt={row.name} width={48} height={48} style={{ objectFit: "cover" }} />
+              ) : (
+                <div
+                  style={{
+                    width: 48,
+                    height: 48,
+                    background: "#F0E8D5",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    color: "#B0A488",
+                    fontSize: 11,
+                  }}
+                >
+                  无图
+                </div>
+              ),
+          },
+          {
+            title: "名称",
+            dataIndex: "name",
+            render: (name, row) => <Link href={`/products/${row.id}`}>{name}</Link>,
+          },
+          { title: "服务器", dataIndex: "server", render: (v) => v ?? "—" },
+          { title: "门派", dataIndex: "school", render: (v) => v ?? "—" },
+          { title: "等级", dataIndex: "level", width: 70, render: (v) => v ?? "—" },
+          {
+            title: "售价",
+            dataIndex: "sellingPrice",
+            render: (v) => (v ? <Tag color="gold">¥{v}</Tag> : "—"),
+          },
+          {
+            title: "状态",
+            dataIndex: "status",
+            render: (s) => <ProductStatusTag status={s} labels={PRODUCT_STATUS_LABELS} />,
+          },
+        ]}
+      />
+
+      <Modal title="录入商品" open={modalOpen} onOk={submit} onCancel={() => setModalOpen(false)} destroyOnClose>
+        <Form form={form} layout="vertical" style={{ marginTop: 16 }}>
+          <Form.Item name="name" label="商品名称" rules={[{ required: true, message: "请输入名称" }]}>
+            <Input placeholder="如：175化生寺满修号" />
+          </Form.Item>
+          <Space size={12} wrap>
+            <Form.Item name="server" label="服务器">
+              <Input placeholder="紫禁城" style={{ width: 140 }} />
+            </Form.Item>
+            <Form.Item name="school" label="门派">
+              <Input placeholder="化生寺" style={{ width: 120 }} />
+            </Form.Item>
+            <Form.Item name="level" label="等级">
+              <InputNumber min={1} max={999} placeholder="175" style={{ width: 90 }} />
+            </Form.Item>
+          </Space>
+          <Space size={12} wrap>
+            <Form.Item name="characterName" label="角色名称">
+              <Input placeholder="角色名" style={{ width: 150 }} />
+            </Form.Item>
+            <Form.Item name="accountNo" label="账号编号">
+              <Input placeholder="账号编号" style={{ width: 150 }} />
+            </Form.Item>
+          </Space>
+          <Form.Item name="sellingPrice" label="期望售价（元）">
+            <InputNumber min={0} precision={2} placeholder="8800.00" style={{ width: 160 }} />
+          </Form.Item>
+          <Form.Item name="remark" label="备注">
+            <Input.TextArea rows={2} placeholder="装备、宝宝情况等" />
+          </Form.Item>
+        </Form>
+      </Modal>
+    </Card>
+  );
+}

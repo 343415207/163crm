@@ -1,0 +1,230 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import {
+  App,
+  Button,
+  Card,
+  Form,
+  Input,
+  Modal,
+  Select,
+  Space,
+  Table,
+  Typography,
+} from "antd";
+import { PlusOutlined, SearchOutlined } from "@ant-design/icons";
+import { apiGet, apiPost, ApiError, tzOffset } from "@/lib/api-client";
+import {
+  LEAD_TYPES,
+  PURCHASE_STATUSES,
+  SALE_STATUSES,
+  STATUS_LABELS,
+  ACTIVE_STATUSES,
+} from "@/lib/leads/status";
+import { LeadTypeTag, LeadStatusTag } from "@/lib/ui/status-tags";
+
+interface LeadRow {
+  id: string;
+  type: string;
+  title: string;
+  status: string;
+  customerName: string;
+  ownerName: string | null;
+  nextFollowUpAt: string | null;
+  updatedAt: string;
+}
+
+interface ListResp {
+  items: LeadRow[];
+  page: number;
+  pageSize: number;
+  total: number;
+}
+
+const fmtTime = (s: string | null) =>
+  s ? new Date(s).toLocaleString("zh-CN", { hour12: false }) : "—";
+
+export default function LeadsPage() {
+  const { message } = App.useApp();
+  const [data, setData] = useState<ListResp>({ items: [], page: 1, pageSize: 20, total: 0 });
+  const [loading, setLoading] = useState(false);
+  const [filters, setFilters] = useState<{ type?: string; status?: string; due?: string; q?: string }>({});
+  const [modalOpen, setModalOpen] = useState(false);
+  const [customers, setCustomers] = useState<{ value: string; label: string }[]>([]);
+  const [form] = Form.useForm();
+
+  const load = useCallback(
+    async (page = 1) => {
+      setLoading(true);
+      try {
+        const qs = new URLSearchParams({ page: String(page), pageSize: "20", tzOffsetMinutes: String(tzOffset()) });
+        if (filters.type) qs.set("type", filters.type);
+        if (filters.status) qs.set("status", filters.status);
+        if (filters.due) qs.set("due", filters.due);
+        if (filters.q) qs.set("q", filters.q);
+        setData(await apiGet<ListResp>(`/api/v1/leads?${qs}`));
+      } finally {
+        setLoading(false);
+      }
+    },
+    [filters],
+  );
+
+  useEffect(() => {
+    load(1);
+  }, [load]);
+
+  const statusOptions = useMemo(() => {
+    const list =
+      filters.type === "PURCHASE"
+        ? PURCHASE_STATUSES
+        : filters.type === "SALE"
+          ? SALE_STATUSES
+          : [...new Set([...PURCHASE_STATUSES, ...SALE_STATUSES])];
+    return list.map((s) => ({ value: s, label: STATUS_LABELS[s] }));
+  }, [filters.type]);
+
+  async function searchCustomers(q: string) {
+    const resp = await apiGet<{ items: { id: string; name: string; phone: string | null }[] }>(
+      `/api/v1/customers?pageSize=20${q ? `&q=${encodeURIComponent(q)}` : ""}`,
+    );
+    setCustomers(resp.items.map((c) => ({ value: c.id, label: `${c.name}${c.phone ? ` (${c.phone})` : ""}` })));
+  }
+
+  async function submit() {
+    const v = await form.validateFields();
+    try {
+      await apiPost("/api/v1/leads", { ...v, status: "NEW" });
+      message.success("线索已创建");
+      setModalOpen(false);
+      form.resetFields();
+      load(1);
+    } catch (e) {
+      message.error(e instanceof ApiError ? e.message : "创建失败");
+    }
+  }
+
+  return (
+    <Card
+      title="线索"
+      extra={
+        <Button
+          type="primary"
+          icon={<PlusOutlined />}
+          onClick={() => {
+            searchCustomers("");
+            setModalOpen(true);
+          }}
+        >
+          新增线索
+        </Button>
+      }
+    >
+      <Space wrap style={{ marginBottom: 16 }}>
+        <Select
+          allowClear
+          placeholder="类型"
+          style={{ width: 110 }}
+          options={LEAD_TYPES.map((t) => ({ value: t, label: t === "PURCHASE" ? "购买" : "售卖" }))}
+          onChange={(v) => setFilters((f) => ({ ...f, type: v, status: undefined }))}
+        />
+        <Select
+          allowClear
+          placeholder="状态"
+          style={{ width: 130 }}
+          value={filters.status}
+          options={statusOptions}
+          onChange={(v) => setFilters((f) => ({ ...f, status: v }))}
+        />
+        <Select
+          allowClear
+          placeholder="待跟进"
+          style={{ width: 110 }}
+          options={[
+            { value: "today", label: "今日到期" },
+            { value: "overdue", label: "已逾期" },
+          ]}
+          onChange={(v) => setFilters((f) => ({ ...f, due: v }))}
+        />
+        <Input
+          allowClear
+          prefix={<SearchOutlined />}
+          placeholder="标题 / 客户名"
+          style={{ width: 200 }}
+          onPressEnter={(e) => setFilters((f) => ({ ...f, q: (e.target as HTMLInputElement).value }))}
+          onChange={(e) => !e.target.value && setFilters((f) => ({ ...f, q: undefined }))}
+        />
+        <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+          {ACTIVE_STATUSES.PURCHASE.length + ACTIVE_STATUSES.SALE.length} 种进行中状态可被待跟进筛选
+        </Typography.Text>
+      </Space>
+      <Table<LeadRow>
+        rowKey="id"
+        loading={loading}
+        dataSource={data.items}
+        pagination={{
+          current: data.page,
+          pageSize: data.pageSize,
+          total: data.total,
+          showTotal: (t) => `共 ${t} 条`,
+          onChange: (p) => load(p),
+        }}
+        columns={[
+          {
+            title: "标题",
+            dataIndex: "title",
+            render: (title, row) => (
+              <Space>
+                <LeadTypeTag type={row.type} />
+                <Link href={`/leads/${row.id}`}>{title}</Link>
+              </Space>
+            ),
+          },
+          { title: "客户", dataIndex: "customerName" },
+          { title: "状态", dataIndex: "status", render: (s) => <LeadStatusTag status={s} labels={STATUS_LABELS} /> },
+          { title: "负责人", dataIndex: "ownerName", render: (v) => v ?? "—" },
+          {
+            title: "下次跟进",
+            dataIndex: "nextFollowUpAt",
+            render: (v) => (v ? <span style={{ color: "#B03A2E" }}>{fmtTime(v)}</span> : "—"),
+          },
+          { title: "更新时间", dataIndex: "updatedAt", render: fmtTime },
+        ]}
+      />
+
+      <Modal title="新增线索" open={modalOpen} onOk={submit} onCancel={() => setModalOpen(false)} destroyOnClose>
+        <Form form={form} layout="vertical" style={{ marginTop: 16 }}>
+          <Form.Item name="customerId" label="客户" rules={[{ required: true, message: "请选择客户" }]}>
+            <Select
+              showSearch
+              filterOption={false}
+              placeholder="搜索客户姓名/手机号"
+              onSearch={searchCustomers}
+              options={customers}
+              notFoundContent="输入关键词搜索"
+            />
+          </Form.Item>
+          <Form.Item name="type" label="类型" rules={[{ required: true }]}>
+            <Select
+              options={LEAD_TYPES.map((t) => ({ value: t, label: t === "PURCHASE" ? "购买" : "售卖" }))}
+            />
+          </Form.Item>
+          <Form.Item name="title" label="标题" rules={[{ required: true, message: "请输入标题" }]}>
+            <Input placeholder="如：求购175化生寺" />
+          </Form.Item>
+          <Form.Item noStyle shouldUpdate={(a, b) => a.type !== b.type}>
+            {({ getFieldValue }) =>
+              getFieldValue("type") === "PURCHASE" ? (
+                <Form.Item name="purchaseIntention" label="购买意向">
+                  <Input.TextArea rows={3} placeholder="预算、门派、等级要求等（自由文本）" />
+                </Form.Item>
+              ) : null
+            }
+          </Form.Item>
+        </Form>
+      </Modal>
+    </Card>
+  );
+}
