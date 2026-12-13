@@ -2,18 +2,13 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Card, Col, Row, Skeleton, Steps } from "antd";
+import { Card, Row, Col, Skeleton, Steps } from "antd";
 import { ShoppingCartOutlined, AimOutlined, ShopOutlined } from "@ant-design/icons";
 import { apiGet, tzOffset } from "@/lib/api-client";
-import {
-  PURCHASE_STATUSES,
-  SALE_STATUSES,
-  STATUS_LABELS,
-} from "@/lib/leads/status";
+import { PURCHASE_STATUSES, SALE_STATUSES, STATUS_LABELS } from "@/lib/leads/status";
 import { PRODUCT_STATUSES, PRODUCT_STATUS_LABELS } from "@/lib/products/status";
 import { LeadStatusTag, ProductStatusTag } from "@/lib/ui/status-tags";
 import { PageHeader } from "@/lib/ui/page-header";
-import { StatCard } from "@/lib/ui/stat-card";
 import { palette as c } from "@/lib/ui/tokens";
 
 interface DashboardData {
@@ -23,34 +18,82 @@ interface DashboardData {
   productCounts: Record<string, number>;
 }
 
-/** 状态分布行：胶囊 + 计数（可点击跳转预筛列表） */
-function StatusRow({
-  tag,
-  count,
-  href,
-}: {
+interface StatusItem {
+  key: string;
   tag: React.ReactNode;
   count: number;
   href: string;
+}
+
+/** 业务域统计行：左侧汇总大数字 + 右侧状态横向分布（均可点击深链） */
+function DomainRow({
+  icon,
+  label,
+  value,
+  color,
+  items,
+}: {
+  icon: React.ReactNode;
+  label: string;
+  value: number;
+  color: string;
+  items: StatusItem[];
 }) {
   return (
-    <Link
-      href={href}
-      className="status-row"
-      style={{
-        display: "flex",
-        justifyContent: "space-between",
-        alignItems: "center",
-        padding: "8px 4px",
-        borderBottom: `1px solid ${c.rowLine}`,
-        color: "inherit",
-      }}
-    >
-      {tag}
-      <span className="num" style={{ fontWeight: 620, fontSize: 16, color: c.ink }}>
-        {count}
-      </span>
-    </Link>
+    <Card styles={{ body: { padding: "18px 22px" } }} className="soft-shadow">
+      <div style={{ display: "flex", alignItems: "center", gap: 28, flexWrap: "wrap" }}>
+        {/* 汇总块 */}
+        <div style={{ display: "flex", alignItems: "center", gap: 12, minWidth: 190 }}>
+          <span
+            style={{
+              width: 40,
+              height: 40,
+              borderRadius: 999,
+              display: "inline-flex",
+              alignItems: "center",
+              justifyContent: "center",
+              fontSize: 18,
+              color,
+              background: `${color}14`,
+            }}
+          >
+            {icon}
+          </span>
+          <span>
+            <span style={{ display: "block", fontSize: 13, color: c.ink2, marginBottom: 2 }}>
+              {label}
+            </span>
+            <span className="stat-value num" style={{ color: c.ink }}>
+              {value}
+            </span>
+          </span>
+        </div>
+        <div style={{ width: 1, alignSelf: "stretch", background: c.line2 }} />
+        {/* 状态横向分布 */}
+        <div style={{ display: "flex", flexWrap: "wrap", gap: "6px 20px", flex: 1 }}>
+          {items.map((it) => (
+            <Link
+              key={it.key}
+              href={it.href}
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 8,
+                padding: "6px 8px",
+                borderRadius: 6,
+                color: "inherit",
+              }}
+              className="status-item"
+            >
+              {it.tag}
+              <span className="num" style={{ fontWeight: 620, fontSize: 15, color: c.ink }}>
+                {it.count}
+              </span>
+            </Link>
+          ))}
+        </div>
+      </div>
+    </Card>
   );
 }
 
@@ -78,15 +121,13 @@ export default function WorkbenchPage() {
 
   if (!data) {
     return (
-      <Row gutter={[16, 16]}>
+      <div style={{ display: "grid", gap: 16 }}>
         {[0, 1, 2].map((i) => (
-          <Col key={i} xs={12} md={8}>
-            <Card styles={{ body: { padding: 20 } }}>
-              <Skeleton active paragraph={{ rows: 1 }} title={{ width: "40%" }} />
-            </Card>
-          </Col>
+          <Card key={i} styles={{ body: { padding: 20 } }}>
+            <Skeleton active paragraph={{ rows: 1 }} title={{ width: "30%" }} />
+          </Card>
         ))}
-      </Row>
+      </div>
     );
   }
 
@@ -95,6 +136,25 @@ export default function WorkbenchPage() {
     month: "long",
     day: "numeric",
   });
+
+  const purchaseItems: StatusItem[] = PURCHASE_STATUSES.map((s) => ({
+    key: s,
+    tag: <LeadStatusTag status={s} labels={STATUS_LABELS} />,
+    count: data.leadStatusCounts.PURCHASE?.[s] ?? 0,
+    href: `/leads?type=PURCHASE&status=${s}`,
+  }));
+  const saleItems: StatusItem[] = SALE_STATUSES.map((s) => ({
+    key: s,
+    tag: <LeadStatusTag status={s} labels={STATUS_LABELS} />,
+    count: data.leadStatusCounts.SALE?.[s] ?? 0,
+    href: `/leads?type=SALE&status=${s}`,
+  }));
+  const productItems: StatusItem[] = PRODUCT_STATUSES.map((s) => ({
+    key: s,
+    tag: <ProductStatusTag status={s} labels={PRODUCT_STATUS_LABELS} />,
+    count: data.productCounts[s] ?? 0,
+    href: `/products?status=${s}`,
+  }));
 
   return (
     <div>
@@ -116,95 +176,50 @@ export default function WorkbenchPage() {
         }
       />
 
-      <Row gutter={[16, 16]}>
-        <Col xs={24} md={8}>
-          <StatCard
-            label="购买中线索"
-            value={data.activeLeads.PURCHASE}
-            icon={<ShoppingCartOutlined />}
-            color={c.jade}
-          />
-        </Col>
-        <Col xs={24} md={8}>
-          <StatCard
-            label="售卖中线索"
-            value={data.activeLeads.SALE}
-            icon={<AimOutlined />}
-            color={c.blueDye}
-          />
-        </Col>
-        <Col xs={24} md={8}>
-          <StatCard
-            label="售卖中商品"
-            value={data.productCounts.FOR_SALE}
-            icon={<ShopOutlined />}
-            color={c.goldDeep}
-          />
-        </Col>
+      <div style={{ display: "grid", gap: 16 }}>
+        <DomainRow
+          icon={<ShoppingCartOutlined />}
+          label="购买中线索"
+          value={data.activeLeads.PURCHASE}
+          color={c.jade}
+          items={purchaseItems}
+        />
+        <DomainRow
+          icon={<AimOutlined />}
+          label="售卖中线索"
+          value={data.activeLeads.SALE}
+          color={c.blueDye}
+          items={saleItems}
+        />
+        <DomainRow
+          icon={<ShopOutlined />}
+          label="售卖中商品"
+          value={data.productCounts.FOR_SALE}
+          color={c.goldDeep}
+          items={productItems}
+        />
 
-        <Col xs={24} md={8}>
-          <Card title="购买线索 · 状态分布" styles={{ body: { paddingTop: 8, paddingBottom: 4 } }}>
-            {PURCHASE_STATUSES.map((s) => (
-              <StatusRow
-                key={s}
-                tag={<LeadStatusTag status={s} labels={STATUS_LABELS} />}
-                count={data.leadStatusCounts.PURCHASE?.[s] ?? 0}
-                href={`/leads?type=PURCHASE&status=${s}`}
-              />
+        <Card title="工作流程" styles={{ body: { paddingTop: 4 } }}>
+          <Row gutter={[24, 24]}>
+            {FLOWS.map((f) => (
+              <Col key={f.title} xs={24} md={8}>
+                <div style={{ fontWeight: 650, marginBottom: 14, color: c.ink, letterSpacing: 1 }}>
+                  {f.title}
+                </div>
+                <Steps
+                  size="small"
+                  direction="vertical"
+                  items={f.steps.map((t, i) => ({
+                    title: <span style={{ fontSize: 13 }}>{t}</span>,
+                    status: "wait",
+                    key: i,
+                  }))}
+                />
+              </Col>
             ))}
-          </Card>
-        </Col>
-        <Col xs={24} md={8}>
-          <Card title="售卖线索 · 状态分布" styles={{ body: { paddingTop: 8, paddingBottom: 4 } }}>
-            {SALE_STATUSES.map((s) => (
-              <StatusRow
-                key={s}
-                tag={<LeadStatusTag status={s} labels={STATUS_LABELS} />}
-                count={data.leadStatusCounts.SALE?.[s] ?? 0}
-                href={`/leads?type=SALE&status=${s}`}
-              />
-            ))}
-          </Card>
-        </Col>
-        <Col xs={24} md={8}>
-          <Card title="商品 · 状态分布" styles={{ body: { paddingTop: 8, paddingBottom: 4 } }}>
-            {PRODUCT_STATUSES.map((s) => (
-              <StatusRow
-                key={s}
-                tag={<ProductStatusTag status={s} labels={PRODUCT_STATUS_LABELS} />}
-                count={data.productCounts[s] ?? 0}
-                href={`/products?status=${s}`}
-              />
-            ))}
-          </Card>
-        </Col>
-
-        <Col span={24}>
-          <Card title="工作流程" styles={{ body: { paddingTop: 4 } }}>
-            <Row gutter={[24, 24]}>
-              {FLOWS.map((f) => (
-                <Col key={f.title} xs={24} md={8}>
-                  <div
-                    style={{
-                      fontWeight: 650,
-                      marginBottom: 14,
-                      color: c.ink,
-                      letterSpacing: 1,
-                    }}
-                  >
-                    {f.title}
-                  </div>
-                  <Steps
-                    size="small"
-                    direction="vertical"
-                    items={f.steps.map((t, i) => ({ title: <span style={{ fontSize: 13 }}>{t}</span>, status: "wait", key: i }))}
-                  />
-                </Col>
-              ))}
-            </Row>
-          </Card>
-        </Col>
-      </Row>
+          </Row>
+        </Card>
+      </div>
     </div>
   );
 }

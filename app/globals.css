@@ -102,6 +102,12 @@ body::after {
   border-top: 2px solid var(--gold);
 }
 
+/* 状态分布项：可点击，淡底反馈 */
+.status-item:hover,
+.status-item:focus-visible {
+  background: rgba(59, 54, 48, 0.05);
+}
+
 /* 可点击表面的上浮反馈 */
 .clickable-lift {
   transition:
