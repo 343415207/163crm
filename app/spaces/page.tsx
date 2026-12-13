@@ -119,11 +119,6 @@ export default function SpacesPage() {
               value={keyword}
               onChange={(e) => setKeyword(e.target.value)}
             />
-            {me?.user.isSuperAdmin && (
-              <Button type="primary" icon={<PlusOutlined />} onClick={() => setCreateOpen(true)}>
-                创建
-              </Button>
-            )}
           </div>
 
           <div style={{ maxHeight: "56vh", overflowY: "auto" }}>
@@ -169,6 +164,12 @@ export default function SpacesPage() {
               })
             )}
           </div>
+
+          {me?.user.isSuperAdmin && (
+            <Button type="primary" block icon={<PlusOutlined />} onClick={() => setCreateOpen(true)}>
+              创建新空间
+            </Button>
+          )}
         </Card>
       </div>
 

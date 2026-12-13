@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   App,
   Button,
@@ -16,6 +17,12 @@ import {
 } from "antd";
 import { PlusOutlined } from "@ant-design/icons";
 import { apiGet, apiPatch, apiPost, ApiError } from "@/lib/api-client";
+
+interface SpaceRow {
+  id: string;
+  slug: string;
+  name: string;
+}
 
 interface MemberRow {
   memberId: string;
@@ -47,6 +54,9 @@ export default function MembersPage() {
   const [editing, setEditing] = useState<MemberRow | null>(null);
   const [form] = Form.useForm();
   const [editForm] = Form.useForm();
+  const [spaceOpen, setSpaceOpen] = useState(false);
+  const [spaceForm] = Form.useForm();
+  const router = useRouter();
 
   const load = useCallback(async () => {
     if (!me?.space.id) return;
@@ -119,13 +129,35 @@ export default function MembersPage() {
     }
   }
 
+  async function createSpace() {
+    const v = await spaceForm.validateFields();
+    try {
+      const created = await apiPost<SpaceRow>("/api/v1/spaces", v);
+      await apiPost("/api/v1/spaces/enter", { spaceId: created.id });
+      message.success(`空间「${created.name}」已创建并进入`);
+      setSpaceOpen(false);
+      spaceForm.resetFields();
+      router.push("/members");
+      router.refresh();
+    } catch (e) {
+      message.error(e instanceof ApiError ? e.message : "创建失败");
+    }
+  }
+
   return (
     <Card
       title={`空间与成员 · ${me?.space.name ?? ""}`}
       extra={
-        <Button type="primary" icon={<PlusOutlined />} onClick={() => setAddOpen(true)}>
-          添加成员
-        </Button>
+        <Space>
+          {isSuper && (
+            <Button icon={<PlusOutlined />} onClick={() => setSpaceOpen(true)}>
+              创建空间
+            </Button>
+          )}
+          <Button type="primary" icon={<PlusOutlined />} onClick={() => setAddOpen(true)}>
+            添加成员
+          </Button>
+        </Space>
       }
     >
       <Table<MemberRow>
@@ -174,6 +206,31 @@ export default function MembersPage() {
         空间管理员可添加运营成员并重置其密码；启停账号与设置所有者由平台管理员在成员编辑中操作。
         一个账号可被加入多个空间（在各空间分别添加同名用户即可）。
       </Typography.Text>
+
+      <Modal
+        title="创建空间"
+        open={spaceOpen}
+        onOk={createSpace}
+        onCancel={() => setSpaceOpen(false)}
+        destroyOnClose
+      >
+        <Form form={spaceForm} layout="vertical" style={{ marginTop: 16 }}>
+          <Form.Item name="name" label="空间名称" rules={[{ required: true, message: "请输入名称" }]}>
+            <Input placeholder="如：李四的账号铺" autoFocus />
+          </Form.Item>
+          <Form.Item
+            name="slug"
+            label="空间标识"
+            rules={[
+              { required: true, message: "请输入标识" },
+              { pattern: /^[a-z0-9-]+$/, message: "仅小写字母/数字/中划线" },
+            ]}
+            extra="用作数据库名与图片前缀，创建后不可改"
+          >
+            <Input placeholder="如：lisi" />
+          </Form.Item>
+        </Form>
+      </Modal>
 
       <Modal title="添加成员" open={addOpen} onOk={addMember} onCancel={() => setAddOpen(false)} destroyOnClose>
         <Form form={form} layout="vertical" style={{ marginTop: 16 }}>
