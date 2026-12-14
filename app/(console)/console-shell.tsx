@@ -12,6 +12,7 @@ import {
   LogoutOutlined,
   MenuOutlined,
   SwapOutlined,
+  InfoCircleOutlined,
 } from "@ant-design/icons";
 import { apiPost } from "@/lib/api-client";
 import { palette as c } from "@/lib/ui/tokens";
@@ -130,6 +131,11 @@ export function ConsoleShell({ user, space, role, spaces, children }: ShellProps
             }}
           >
             一号一档 · 往来皆记
+            <div style={{ marginTop: 6 }}>
+              <a onClick={() => router.push("/about")} style={{ fontSize: 11, letterSpacing: 1 }}>
+                关于梦号坊
+              </a>
+            </div>
           </div>
         </Sider>
       )}
@@ -215,6 +221,7 @@ export function ConsoleShell({ user, space, role, spaces, children }: ShellProps
                       },
                     ]
                   : []),
+                { key: "about", icon: <InfoCircleOutlined />, label: "关于梦号坊", onClick: () => router.push("/about") },
                 { key: "logout", icon: <LogoutOutlined />, label: "退出登录", onClick: logout },
               ],
             }}

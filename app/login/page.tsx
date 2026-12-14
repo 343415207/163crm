@@ -154,6 +154,11 @@ export default function LoginPage() {
               进坊
             </Button>
           </Form>
+          <div style={{ textAlign: "center", marginTop: 22, fontSize: 13 }}>
+            <a href="/about" style={{ color: "var(--ink-3)" }}>
+              还没有账号？<span style={{ color: "var(--ink-2)" }}>关于我们 · 联系开通</span>
+            </a>
+          </div>
         </Card>
       </div>
 
