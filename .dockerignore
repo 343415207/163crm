@@ -11,3 +11,4 @@ docker-compose.yml
 *.tsbuildinfo
 .DS_Store
 prisma/generated
+generated

@@ -10,17 +10,24 @@ FROM base AS deps
 WORKDIR /app
 COPY package.json package-lock.json ./
 # 国内网络环境下使用 npmmirror 加速，不影响产物
-RUN npm ci --registry=https://registry.npmmirror.com
+# cache mount：npm 下载缓存跨构建持久化，lockfile 变更时只补差量
+RUN --mount=type=cache,target=/root/.npm \
+    npm ci --registry=https://registry.npmmirror.com
 
 FROM base AS builder
 WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
+# 先拷 schema 生成 Prisma Client：schema 不变时该层直接命中缓存
+# （生成物在 prisma/generated 与 generated/，已被 .dockerignore 排除，不会被后续 COPY 覆盖）
+COPY prisma ./prisma
+RUN npx prisma generate \
+    && npx prisma generate --schema prisma/master/schema.prisma
 COPY . .
 ENV NODE_ENV=production
-# 生成 Prisma Client（业务库 + 主库，npm ci 阶段无 schema 不会自动生成）
-RUN npx prisma generate
-RUN npx prisma generate --schema prisma/master/schema.prisma
-RUN npm run build
+# cache mount：Next.js 增量编译缓存（.next/cache）跨构建持久化，只重编变更模块
+# 注意：类型检查与 lint 每次构建仍完整执行，不受此缓存影响
+RUN --mount=type=cache,target=/app/.next/cache \
+    npm run build
 
 # 一次性迁移服务：compose 里 migrate 使用该阶段执行 prisma migrate deploy
 FROM base AS migrator
