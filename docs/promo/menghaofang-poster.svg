@@ -1,0 +1,95 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="1200" viewBox="0 0 800 1200">
+  <defs>
+    <linearGradient id="paper" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#F7F2E7"/>
+      <stop offset="0.55" stop-color="#F3ECDA"/>
+      <stop offset="1" stop-color="#EBDFC2"/>
+    </linearGradient>
+    <filter id="grain">
+      <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" result="n"/>
+      <feColorMatrix in="n" type="matrix" values="0 0 0 0 0.23 0 0 0 0 0.21 0 0 0 0 0.18 0 0 0 0.05 0"/>
+      <feComposite operator="over" in2="SourceGraphic"/>
+    </filter>
+    <linearGradient id="cardBg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFDF8"/>
+      <stop offset="1" stop-color="#FBF6E9"/>
+    </linearGradient>
+  </defs>
+
+  <!-- 宣纸底 -->
+  <rect width="800" height="1200" fill="url(#paper)"/>
+  <rect width="800" height="1200" filter="url(#grain)" opacity="0.5"/>
+
+  <!-- 底部水墨远山 + 金乌 -->
+  <g>
+    <circle cx="724" cy="384" r="30" fill="#C9A227" opacity="0.85"/>
+    <circle cx="724" cy="384" r="42" fill="none" stroke="#C9A227" stroke-width="1" opacity="0.35"/>
+    <path d="M0,905 Q110,845 220,895 T460,880 T800,905 L800,1200 L0,1200 Z" fill="#8C8378" opacity="0.20"/>
+    <path d="M0,975 Q160,905 330,960 T660,940 Q730,930 800,955 L800,1200 L0,1200 Z" fill="#3B3630" opacity="0.82"/>
+    <path d="M236,876 q8,-7 16,0 M258,870 q8,-7 16,0" stroke="#7A7166" stroke-width="1.6" fill="none" opacity="0.55"/>
+  </g>
+
+  <!-- 顶部品牌 -->
+  <g text-anchor="middle">
+    <rect x="366" y="72" width="68" height="68" rx="8" fill="#A93226"/>
+    <rect x="366" y="72" width="68" height="68" rx="8" fill="none" stroke="#FFF8E7" stroke-width="1.5" opacity="0.4" transform="translate(4,4) scale(0.94)"/>
+    <text x="400" y="122" font-family="'Kaiti SC','STKaiti','KaiTi',serif" font-size="42" font-weight="700" fill="#FFF8E7">梦</text>
+
+    <text x="400" y="226" font-family="'Kaiti SC','STKaiti','KaiTi',serif" font-size="88" font-weight="700" fill="#3B3630" letter-spacing="16">梦号坊</text>
+
+    <line x1="200" y1="262" x2="368" y2="262" stroke="#C9A227" stroke-width="1"/>
+    <rect x="392" y="257" width="10" height="10" fill="#C9A227" transform="rotate(45 397 262)"/>
+    <line x1="432" y1="262" x2="600" y2="262" stroke="#C9A227" stroke-width="1"/>
+
+    <text x="400" y="300" font-family="'PingFang SC','Hiragino Sans GB','Microsoft YaHei',sans-serif" font-size="20" fill="#6F655A" letter-spacing="6">梦幻西游 · 账号商轻量CRM</text>
+    <text x="400" y="356" font-family="'Kaiti SC','STKaiti','KaiTi',serif" font-size="28" fill="#8C5A2B" letter-spacing="8">一号一档 · 往来皆记</text>
+  </g>
+
+  <!-- 卖点卡片 -->
+  <g font-family="'PingFang SC','Hiragino Sans GB','Microsoft YaHei',sans-serif">
+    <!-- 卡1 -->
+    <rect x="80" y="416" width="640" height="118" rx="6" fill="url(#cardBg)" stroke="#EDE5D2"/>
+    <rect x="80" y="416" width="640" height="3" fill="#C9A227"/>
+    <circle cx="140" cy="475" r="26" fill="#2E6E5E14"/>
+    <text x="140" y="483" font-size="24" text-anchor="middle" fill="#2E6E5E">客</text>
+    <text x="192" y="466" font-size="24" font-weight="700" fill="#3B3630">客户线索 · 一站打理</text>
+    <text x="192" y="500" font-size="16" fill="#7A7166">买家卖家分线索管理，跟进时间线、状态流转、下次提醒，一笔不漏</text>
+
+    <!-- 卡2 -->
+    <rect x="80" y="558" width="640" height="118" rx="6" fill="url(#cardBg)" stroke="#EDE5D2"/>
+    <rect x="80" y="558" width="640" height="3" fill="#C9A227"/>
+    <circle cx="140" cy="617" r="26" fill="#8C6A1D14"/>
+    <text x="140" y="625" font-size="24" text-anchor="middle" fill="#8C6A1D">品</text>
+    <text x="192" y="608" font-size="24" font-weight="700" fill="#3B3630">商品台账 · 云端图库</text>
+    <text x="192" y="642" font-size="16" fill="#7A7166">账号资料一键建档，装备宝宝截图直传云端，封面排序随手管理</text>
+
+    <!-- 卡3 -->
+    <rect x="80" y="700" width="640" height="118" rx="6" fill="url(#cardBg)" stroke="#EDE5D2"/>
+    <rect x="80" y="700" width="640" height="3" fill="#C9A227"/>
+    <circle cx="140" cy="759" r="26" fill="#4A6B8A14"/>
+    <text x="140" y="767" font-size="24" text-anchor="middle" fill="#4A6B8A">团</text>
+    <text x="192" y="750" font-size="24" font-weight="700" fill="#3B3630">团队空间 · 物理隔离</text>
+    <text x="192" y="784" font-size="16" fill="#7A7166">每个团队独立空间独立数据库，客户资料绝不互串，免费开通</text>
+  </g>
+
+  <!-- 底部 CTA -->
+  <g text-anchor="middle">
+    <rect x="140" y="872" width="360" height="150" rx="8" fill="#26221D"/>
+    <text x="320" y="924" font-family="'Kaiti SC','STKaiti','KaiTi',serif" font-size="30" fill="#F3E9D2" letter-spacing="4">免费开放 · 即开即用</text>
+    <text x="320" y="976" font-family="'PingFang SC','Microsoft YaHei',sans-serif" font-size="26" font-weight="700" fill="#C9A227" style="font-variant-numeric:tabular-nums">163.songguoren.site</text>
+
+    <!-- 二维码占位 -->
+    <rect x="548" y="872" width="120" height="120" rx="6" fill="#FFFDF8" stroke="#E0D6BF"/>
+    <g stroke="#B5AA93" stroke-width="1.4" fill="none">
+      <rect x="566" y="890" width="26" height="26"/>
+      <rect x="624" y="890" width="26" height="26"/>
+      <rect x="566" y="948" width="26" height="26"/>
+      <path d="M576,903 h6 M579,900 v6 M634,903 h6 M637,900 v6 M576,961 h6 M579,958 v6"/>
+      <path d="M606,900 h6 v6 M612,912 h-6 M606,924 h8 v8 M618,936 h-6 v6 M630,924 v8 M624,948 h8 v-6"/>
+    </g>
+    <text x="608" y="1010" font-family="'PingFang SC',sans-serif" font-size="12" fill="#6F655A" font-weight="600" text-anchor="middle">扫码联系开通</text>
+  </g>
+
+  <!-- 页脚 -->
+  <text x="400" y="1158" font-family="'PingFang SC',sans-serif" font-size="13" fill="#F3E9D2" text-anchor="middle" opacity="0.85" letter-spacing="3">梦号坊 163CRM · 客户 线索 商品 跟进 · 一个不落</text>
+</svg>
