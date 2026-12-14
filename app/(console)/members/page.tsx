@@ -58,6 +58,7 @@ export default function MembersPage() {
   const [spaceOpen, setSpaceOpen] = useState(false);
   const [spaceForm] = Form.useForm();
   const router = useRouter();
+  const [credential, setCredential] = useState<{ username: string; password: string } | null>(null);
 
   const load = useCallback(async () => {
     if (!me?.space.id) return;
@@ -91,10 +92,27 @@ export default function MembersPage() {
       message.success("成员已添加");
       setAddOpen(false);
       form.resetFields();
+      // 凭据一次性展示，便于复制发给对方（密码仅此一次完整显示）
+      setCredential({ username: v.username, password: v.password });
       load();
     } catch (e) {
       message.error(e instanceof ApiError ? e.message : "添加失败");
     }
+  }
+
+  function copyCredential() {
+    if (!credential) return;
+    const text = [
+      "【梦号坊 · 账号台账】",
+      `登录地址：${window.location.origin}`,
+      `用户名：${credential.username}`,
+      `初始密码：${credential.password}`,
+      "登录后可联系管理员重置密码。",
+    ].join("\n");
+    navigator.clipboard
+      .writeText(text)
+      .then(() => message.success("已复制，去粘贴给对方吧"))
+      .catch(() => message.warning("复制失败，请手动抄录"));
   }
 
   function openEdit(row: MemberRow) {
@@ -294,6 +312,41 @@ export default function MembersPage() {
             <Input.Password placeholder="输入新密码以重置（选填）" />
           </Form.Item>
         </Form>
+      </Modal>
+      {/* 开通成功：凭据一次性展示 */}
+      <Modal
+        open={!!credential}
+        title="开通成功 · 请把以下信息发给对方"
+        onCancel={() => setCredential(null)}
+        footer={[
+          <Button key="copy" type="primary" onClick={copyCredential}>
+            一键复制
+          </Button>,
+          <Button key="close" onClick={() => setCredential(null)}>
+            关闭
+          </Button>,
+        ]}
+      >
+        <div
+          style={{
+            background: "var(--paper-panel, #F8F4E9)",
+            border: "1px solid var(--line-2, #EDE5D2)",
+            borderRadius: 6,
+            padding: "16px 18px",
+            fontSize: 14,
+            lineHeight: 2,
+          }}
+          className="num"
+        >
+          <div>登录地址：{typeof window !== "undefined" ? window.location.origin : ""}</div>
+          <div>用户名：{credential?.username}</div>
+          <div>
+            初始密码：<span style={{ fontWeight: 700 }}>{credential?.password}</span>
+          </div>
+        </div>
+        <Typography.Text type="secondary" style={{ fontSize: 12, display: "block", marginTop: 10 }}>
+          密码仅此一次完整显示；对方忘记时由你在成员编辑中重置。
+        </Typography.Text>
       </Modal>
     </Card>
   );
