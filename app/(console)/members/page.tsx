@@ -275,6 +275,7 @@ export default function MembersPage() {
                 options={[
                   { value: "OPERATOR", label: "运营人员" },
                   { value: "ADMIN", label: "管理员" },
+                  { value: "OWNER", label: "所有者（空间主人）" },
                 ]}
               />
             </Form.Item>
@@ -299,6 +300,7 @@ export default function MembersPage() {
                 options={[
                   { value: "OPERATOR", label: "运营人员" },
                   { value: "ADMIN", label: "管理员" },
+                  { value: "OWNER", label: "所有者（空间主人）" },
                 ]}
               />
             </Form.Item>
