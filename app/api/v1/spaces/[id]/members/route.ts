@@ -29,7 +29,8 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
   if (denied) return denied;
 
   const rows = await master.spaceMember.findMany({
-    where: { spaceId: id },
+    // 平台超管不属于团队日常视野，列表不展示（其访问权限由超管身份保证）
+    where: { spaceId: id, user: { isSuperAdmin: false } },
     orderBy: { createdAt: "asc" },
     select: {
       id: true,
