@@ -75,8 +75,8 @@ services:
     environment:
       PMA_HOST: db
       PMA_PORT: 3306
-      PMA_USER: 163crm
-      PMA_PASSWORD: ${MYSQL_PASSWORD:-163crm_dev}
+      # 不配置 PMA_USER/PMA_PASSWORD → cookie 登录模式（打开页面需输入数据库账号密码，
+      # 共用服务器上防止 SSH 隧道即可免登进库）
       # 导入大备份文件用（同时影响 upload_max_filesize / post_max_size）
       UPLOAD_LIMIT: 512M
     volumes:
