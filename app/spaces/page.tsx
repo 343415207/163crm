@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
 import { App, Button, Card, Form, Input, Modal } from "antd";
 import { PlusOutlined, SearchOutlined } from "@ant-design/icons";
 import { apiGet, apiPost, ApiError } from "@/lib/api-client";
@@ -27,7 +26,6 @@ function roleLabel(role: string) {
 }
 
 export default function SpacesPage() {
-  const router = useRouter();
   const { message } = App.useApp();
   const [me, setMe] = useState<MeResp | null>(null);
   const [keyword, setKeyword] = useState("");
@@ -43,7 +41,7 @@ export default function SpacesPage() {
           enter(d.spaces[0].id, d.spaces[0].name);
         }
       })
-      .catch(() => router.replace("/login"));
+      .catch(() => window.location.replace("/login"));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -51,10 +49,10 @@ export default function SpacesPage() {
     async (spaceId: string, name: string) => {
       await apiPost("/api/v1/spaces/enter", { spaceId });
       message.success(`已进入「${name}」`);
-      router.replace("/workbench");
-      router.refresh();
+      // 整页跳转，顺带刷新全部上下文（见登录页注释）
+      window.location.replace("/workbench");
     },
-    [message, router],
+    [message],
   );
 
   const filtered = useMemo(() => {

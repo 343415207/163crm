@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import { Button, Card, Form, Input, App } from "antd";
 import { UserOutlined, LockOutlined } from "@ant-design/icons";
 import { apiPost, ApiError } from "@/lib/api-client";
@@ -47,7 +46,6 @@ function InkMountains() {
 }
 
 export default function LoginPage() {
-  const router = useRouter();
   const { message } = App.useApp();
   const [loading, setLoading] = useState(false);
 
@@ -56,8 +54,9 @@ export default function LoginPage() {
     try {
       const resp = await apiPost<{ space: { id: string } | null }>("/api/v1/auth/login", values);
       message.success("登录成功");
-      // 多空间用户先选空间；单空间已自动进入
-      router.replace(resp.space ? "/workbench" : "/spaces");
+      // 多空间用户先选空间；单空间已自动进入。
+      // 整页跳转：服务端重建后浏览器里停着的旧页面 JS 资源已失效，软跳转会静默失败
+      window.location.replace(resp.space ? "/workbench" : "/spaces");
     } catch (e) {
       message.error(e instanceof ApiError ? e.message : "登录失败，请重试");
     } finally {

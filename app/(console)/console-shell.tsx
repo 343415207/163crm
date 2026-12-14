@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter, usePathname } from "next/navigation";
-import { Drawer, Dropdown, Grid, Layout, Menu, App } from "antd";
+import { Drawer, Dropdown, Grid, Layout, Menu } from "antd";
 import {
   DashboardOutlined,
   TeamOutlined,
@@ -66,7 +66,6 @@ function BrandLockup({ compact = false }: { compact?: boolean }) {
 export function ConsoleShell({ user, space, role, spaces, children }: ShellProps) {
   const router = useRouter();
   const pathname = usePathname();
-  const { message } = App.useApp();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const screens = Grid.useBreakpoint();
   const isMobile = !screens.md;
@@ -89,14 +88,14 @@ export function ConsoleShell({ user, space, role, spaces, children }: ShellProps
 
   async function logout() {
     await apiPost("/api/v1/auth/logout");
-    message.success("已退出");
-    router.replace("/login");
+    // 整页跳转：清干净客户端状态与旧资源缓存（见登录页注释）
+    window.location.replace("/login");
   }
 
   async function enterSpace(spaceId: string) {
     await apiPost("/api/v1/spaces/enter", { spaceId });
-    router.push("/workbench");
-    router.refresh();
+    // 整页跳转，cookie 已重写，新空间上下文全部刷新（见登录页注释）
+    window.location.assign("/workbench");
   }
 
   const navMenu = (
