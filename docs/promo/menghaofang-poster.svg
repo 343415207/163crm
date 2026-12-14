@@ -75,7 +75,7 @@
   <!-- 底部 CTA -->
   <g text-anchor="middle">
     <rect x="140" y="872" width="360" height="150" rx="8" fill="#26221D"/>
-    <text x="320" y="924" font-family="'Kaiti SC','STKaiti','KaiTi',serif" font-size="30" fill="#F3E9D2" letter-spacing="4">免费开放 · 即开即用</text>
+    <text x="320" y="924" font-family="'Kaiti SC','STKaiti','KaiTi',serif" font-size="30" fill="#F3E9D2" letter-spacing="4">永久免费 · 即开即用</text>
     <text x="320" y="976" font-family="'PingFang SC','Microsoft YaHei',sans-serif" font-size="26" font-weight="700" fill="#C9A227" style="font-variant-numeric:tabular-nums">163.songguoren.site</text>
 
     <!-- 二维码占位 -->

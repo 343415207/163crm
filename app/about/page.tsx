@@ -104,6 +104,33 @@ export default function AboutPage() {
           </Card>
         </div>
 
+        {/* 免费主张 */}
+        <div
+          style={{
+            marginTop: 22,
+            marginBottom: 14,
+            padding: "18px 20px",
+            borderRadius: 8,
+            border: "1px solid #C9A227",
+            background: "linear-gradient(180deg, #FBF6E9 0%, #F6EED8 100%)",
+            textAlign: "center",
+          }}
+        >
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 14 }}>
+            <span style={{ width: 52, height: 1, background: "#C9A227" }} aria-hidden />
+            <span
+              className="font-display"
+              style={{ fontSize: 32, fontWeight: 700, color: "#8C5A2B", letterSpacing: 10 }}
+            >
+              永久免费
+            </span>
+            <span style={{ width: 52, height: 1, background: "#C9A227" }} aria-hidden />
+          </div>
+          <div style={{ fontSize: 12, color: "var(--ink-3)", marginTop: 10, letterSpacing: 1 }}>
+            团队空间永久免费 · 无功能门槛 · 个性化定制另议
+          </div>
+        </div>
+
         {/* 联系掌柜 */}
         <div
           style={{
@@ -111,11 +138,10 @@ export default function AboutPage() {
             borderRadius: 8,
             padding: "26px 24px 24px",
             textAlign: "center",
-            marginTop: 14,
           }}
         >
           <div className="font-display" style={{ fontSize: 20, color: "#F3E9D2", letterSpacing: 4 }}>
-            找掌柜开通 · 免费即用
+            找掌柜 · <span style={{ color: "#C9A227" }}>永久免费开通</span>
           </div>
           <div style={{ fontSize: 12, color: "#F3E9D2", opacity: 0.65, marginTop: 8 }}>
             每个团队独立空间、独立数据库，资料绝不互串
